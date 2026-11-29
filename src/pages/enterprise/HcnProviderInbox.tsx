@@ -15,8 +15,8 @@ const panel = 'rounded-2xl border border-ent-line bg-white p-4 space-y-3';
 const btn = 'rounded-xl border border-ent-line px-3 py-2 text-sm font-semibold disabled:opacity-50';
 
 export function ProviderConversation({
-  threadId, userId, providerView = false,
-}: { threadId: string; userId: string; providerView?: boolean }) {
+  threadId, userId, providerView = false, onDirectorReview,
+}: { threadId: string; userId: string; providerView?: boolean; onDirectorReview?: () => Promise<void> }) {
   const [messages, setMessages] = useState<ProviderMessage[]>([]);
   const [sharedDocs, setSharedDocs] = useState<SharedProviderDocument[]>([]);
   const [providerUploads,setProviderUploads] = useState<ProviderThreadDocument[]>([]);
@@ -86,6 +86,7 @@ export function ProviderConversation({
       if(result.error)throw new Error(result.error);
       toast.success('Document review decision recorded.');
       await refresh();
+      if (!providerView) await onDirectorReview?.();
     }catch(e){toast.error(e instanceof Error?e.message:'Document review failed');}
     finally{setBusy(false);}
   };
@@ -169,11 +170,12 @@ export function ProviderConversation({
 }
 
 export function DirectorProviderConversations({
-  organizationId, userId, patients, providers,
+  organizationId, userId, patients, providers, onDirectorReview,
 }: {
   organizationId: string; userId: string;
   patients: { id: string; name: string }[];
   providers: { id: string; displayName: string; isActive: boolean }[];
+  onDirectorReview?: () => Promise<void>;
 }) {
   const [patientId, setPatientId] = useState('');
   const [providerId, setProviderId] = useState('');
@@ -224,7 +226,7 @@ export function DirectorProviderConversations({
           </button>
         ))}
       </div>
-      {selectedId && <ProviderConversation key={selectedId} threadId={selectedId} userId={userId} />}
+      {selectedId && <ProviderConversation key={selectedId} threadId={selectedId} userId={userId} onDirectorReview={onDirectorReview} />}
     </section>
   );
 }
