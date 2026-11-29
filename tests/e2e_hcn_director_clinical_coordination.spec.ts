@@ -183,12 +183,23 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await queue.getByRole('button', { name: 'Administrative review', exact: true }).click();
     const standalone = queue.getByRole('listitem').filter({ hasText: 'synthetic-standalone.pdf' });
     await expect(standalone).toBeVisible({ timeout: 15000 });
+    const attention = page.getByRole('region', { name: 'Needs Your Attention' });
+    await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toBeVisible();
     await standalone.getByRole('button', { name: 'Forward for clinical review', exact: true }).click();
     await expect(standalone).toHaveCount(0);
     await queue.getByRole('button', { name: 'Clinical approval', exact: true }).click();
     await expect(standalone).toBeVisible();
+    await expect(attention.getByRole('heading', { name: '1 · Clinical approvals required', exact: true })).toBeVisible();
+    await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toHaveCount(0);
     await expect(standalone.getByRole('button', { name: /clinically approve/i })).toHaveCount(0);
     expect(sql("SELECT review_status FROM hcn_clinical_documents WHERE id='"+standaloneId+"';")).toBe('forwarded_for_clinical_review');
+    await workspace.getByRole('button', { name: 'Event History', exact: true }).click();
+    const history = page.getByRole('region', { name: 'Clinical event history' });
+    await expect(history).toBeVisible();
+    await history.getByLabel('Clinical request').selectOption(createdRequestId);
+    await expect(history.getByRole('list', { name: 'Request activity summary' })).toContainText('Provider response received');
+    await expect(history.getByRole('list', { name: 'Request activity summary' })).not.toContainText('recipient verified');
+    await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
     // Check the actual workspace for horizontal overflow at supported widths.
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
