@@ -85,7 +85,7 @@ test('a real signed-in Director creates a coordination plan, adds a participant,
     await page.getByRole('combobox', { name: 'Task type' }).selectOption('general');
     await page.getByRole('combobox', { name: 'Assigned staff' }).selectOption(ctx.caregiverId);
     await page.getByRole('button', { name: /^create coordination task$/i }).click();
-    await expect(page.getByText('Synthetic Mobility Follow-up')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Synthetic Mobility Follow-up', { exact: true })).toBeVisible({ timeout: 15000 });
     const taskCount = sql("SELECT count(*) FROM hcn_coordination_tasks WHERE organization_id='" + ctx.orgId + "';");
     expect(taskCount).toBe('1');
 
