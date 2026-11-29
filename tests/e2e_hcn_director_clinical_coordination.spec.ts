@@ -58,7 +58,7 @@ async function cleanup(orgId: string, patientId: string, directorId: string) {
   await authDeleteUser(directorId);
 }
 
-test('a real signed-in Director can open Clinical Coordination, add a provider, and create a request', async ({ page }) => {
+test('a real signed-in Director can open Clinical Coordination, add a provider, and create a request', async ({ page }, testInfo) => {
   test.skip(!ready, 'Requires an explicitly configured disposable stack + frontend target');
   const ctx = await seedDirectorWithPatient('nav');
   try {
@@ -93,6 +93,13 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await page.getByRole('button', { name: 'Close help' }).click();
     const workspace = page.getByRole('navigation', { name: 'Clinical Coordination workspace' });
     await expect(workspace.getByRole('button')).toHaveCount(7);
+    const overview = page.getByRole('region', { name: 'Clinical Coordination Overview' });
+    await expect(overview.getByRole('button')).toHaveCount(6);
+    await page.getByRole('button', { name: /^Provider conversations Read responses/ }).click();
+    await expect(page.getByRole('region', { name: 'Provider conversations', exact: true })).toBeVisible();
+    await expect(workspace.getByRole('button', { name: 'Conversations', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await workspace.getByRole('button', { name: 'Care Plans & Tasks', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Coordination Plans', exact: true })).toBeVisible();
     await workspace.getByRole('button', { name: 'Performance', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Provider response performance' })).toBeVisible();
     await workspace.getByRole('button', { name: 'Provider Directory', exact: true }).click();
@@ -178,7 +185,7 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     // The queue must include documents even when no request links them.
     const standaloneId = sql("INSERT INTO hcn_clinical_documents (organization_id,patient_id,category,classification,original_filename,mime_type,file_size_bytes,storage_path,review_status,uploaded_by) VALUES ('"+ctx.orgId+"','"+ctx.patientId+"','other_clinical_attachment','general_care_coordination','synthetic-standalone.pdf','application/pdf',1,'"+ctx.orgId+"/synthetic-standalone.pdf','received_unreviewed','"+ctx.directorId+"') RETURNING id;");
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
+    await overview.getByRole('button', { name: /Documents to review/ }).click();
     const queue = page.getByRole('region', { name: 'Document review and clinical approvals' });
     await queue.getByRole('button', { name: 'Administrative review', exact: true }).click();
     const standalone = queue.getByRole('listitem').filter({ hasText: 'synthetic-standalone.pdf' });
@@ -206,6 +213,11 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
       await expect(queue).toBeVisible();
       const bounds = await queue.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       expect(bounds.scroll, 'Review queue overflow at '+width+'px').toBeLessThanOrEqual(bounds.client + 1);
+      await testInfo.attach('clinical-review-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
+      await workspace.getByRole('button', { name: 'Provider Directory', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory', exact: true })).toBeVisible();
+      await testInfo.attach('clinical-directory-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
+      await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
     }
 
 
