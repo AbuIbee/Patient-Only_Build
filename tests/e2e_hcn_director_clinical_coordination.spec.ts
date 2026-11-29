@@ -176,7 +176,7 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     const accepted=sql("SELECT review_status FROM hcn_clinical_documents WHERE patient_id='" + ctx.patientId + "' ORDER BY created_at DESC LIMIT 1;");
     expect(accepted).toBe('accepted');
     // The queue must include documents even when no request links them.
-    const standaloneId = sql("INSERT INTO hcn_clinical_documents (organization_id,patient_id,category,classification,original_filename,mime_type,file_size_bytes,storage_path,review_status) VALUES ('"+ctx.orgId+"','"+ctx.patientId+"','other_clinical_attachment','general_care_coordination','synthetic-standalone.pdf','application/pdf',1,'"+ctx.orgId+"/synthetic-standalone.pdf','received_unreviewed') RETURNING id;");
+    const standaloneId = sql("INSERT INTO hcn_clinical_documents (organization_id,patient_id,category,classification,original_filename,mime_type,file_size_bytes,storage_path,review_status,uploaded_by) VALUES ('"+ctx.orgId+"','"+ctx.patientId+"','other_clinical_attachment','general_care_coordination','synthetic-standalone.pdf','application/pdf',1,'"+ctx.orgId+"/synthetic-standalone.pdf','received_unreviewed','"+ctx.directorId+"') RETURNING id;");
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
     const queue = page.getByRole('region', { name: 'Document review and clinical approvals' });
