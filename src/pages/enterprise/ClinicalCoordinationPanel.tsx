@@ -165,6 +165,9 @@ export default function ClinicalCoordinationPanel({
 
   const openRequest = useCallback(async (id: string) => {
     setSelectedRequestId(id);
+    setRequestDetailError(null);
+    setEvents([]);
+    setRequestDocs([]);
     const [docs, evts] = await Promise.all([getDocumentsForRequest(id), getRequestEvents(id)]);
     setRequestDocs(docs.data ?? []);
     setEvents(evts.data ?? []);
@@ -529,7 +532,7 @@ export default function ClinicalCoordinationPanel({
   ];
   const shownRequests = requests.filter(r => requestFilter === 'all' ||
     (requestFilter === 'overdue' && ['sent', 'response_received'].includes(r.status) && !!r.deadlineAt && new Date(r.deadlineAt).getTime() <= Date.now()));
-  const showRequestList = role !== 'director' || ['requests', 'history'].includes(workspaceTab);
+  const showRequestList = role !== 'director' || workspaceTab === 'requests';
   return (
     <section aria-label="Clinical Coordination" className="rounded-2xl border border-ent-line bg-white p-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -804,6 +807,30 @@ export default function ClinicalCoordinationPanel({
               </div>
             </li>)}</ul>;
           })()}
+        </section>
+      )}
+
+      {role === 'director' && workspaceTab === 'history' && (
+        <section aria-label="Clinical event history" className="rounded-xl border border-ent-line p-3 space-y-3">
+          <h3 className="font-semibold text-sm">Event History</h3>
+          <p className="text-sm text-ent-muted">Review the concise activity summary for a clinical request, including delivery, provider responses and document activity.</p>
+          <label className="block text-xs">Clinical request
+            <select className="block w-full rounded-lg border border-ent-line p-2 text-sm" value={selectedRequestId ?? ''} onChange={e => {
+              if (e.target.value) void openRequest(e.target.value);
+              else { setSelectedRequestId(null); setEvents([]); setRequestDocs([]); setRequestDetailError(null); }
+            }}>
+              <option value="">Select a clinical request…</option>
+              {requests.map(request => <option key={request.id} value={request.id}>{request.title}</option>)}
+            </select>
+          </label>
+          {requestDetailError ? <p role="alert" className="text-sm text-ent-rust">Could not load request history: {requestDetailError}</p> :
+            !selectedRequest ? <p className="text-xs text-ent-muted">Select a clinical request to view its history.</p> :
+            activitySummary.length === 0 ? <p className="text-xs text-ent-muted">No delivery, response, or document activity yet.</p> :
+            <ul aria-label="Request activity summary" className="space-y-2">{activitySummary.map(item => (
+              <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ent-line p-2 text-xs">
+                <span>{item.label}</span><time className="text-ent-muted" dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString()}</time>
+              </li>
+            ))}</ul>}
         </section>
       )}
 
