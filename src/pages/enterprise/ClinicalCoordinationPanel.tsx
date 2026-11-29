@@ -614,44 +614,42 @@ export default function ClinicalCoordinationPanel({
           </div>)}
           {loading ? <p role="status" className="text-xs">Checking outstanding work…</p> : error || !report ? <p className="text-xs text-ent-rust">Some coordination information is unavailable. Do not assume all work is complete.</p> : attention.every(item => item.count === 0) && <p className="text-xs text-ent-muted">No outstanding provider or document items in this summary.</p>}
         </section>
+      </div>}
+      {role === 'director' && (
+        <section aria-label="Clinical Coordination Overview" className="space-y-2">
+          <h3 className="font-semibold text-ent-ink">Clinical Coordination Overview</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
+            {[
+              { label: 'Open tasks', value: taskMetrics?.activeTasks, action: () => chooseTab('plans') },
+              { label: 'Overdue tasks', value: taskMetrics?.overdueTasks, action: () => chooseTab('plans') },
+              { label: 'Documents to review', value: report?.documentsPendingAdministrativeReview, action: () => { chooseTab('reviews'); setRequestFilter('review'); } },
+              { label: 'Clinical approvals', value: report?.documentsPendingClinicalApproval, action: () => { chooseTab('reviews'); setRequestFilter('approval'); } },
+              { label: 'Overdue requests', value: report?.requestsOverdue, action: () => { chooseTab('requests'); setRequestFilter('overdue'); } },
+              { label: 'Active care coordination plans', value: report?.activeCoordinationPlans, action: () => chooseTab('plans') },
+            ].map(item => <button key={item.label} type="button" onClick={item.action} className="min-w-0 rounded-xl border border-ent-line bg-white p-3 text-center hover:bg-ent-pale">
+              <span className="block text-xl font-bold text-ent-ink">{loading ? '…' : item.value ?? '—'}</span>
+              <span className="block text-xs text-ent-muted break-words">{item.label}</span>
+            </button>)}
+          </div>
+        </section>
+      )}
+      {role === 'director' && (
         <nav aria-label="Clinical Coordination workspace" className="flex flex-wrap gap-1 border-b border-ent-line pb-2">
           {tabs.map(([id, label]) => <button type="button" key={id} aria-pressed={workspaceTab === id} onClick={() => chooseTab(id)} className={`rounded-lg px-3 py-2 text-xs ${workspaceTab === id ? 'bg-ent-pale font-semibold border border-ent-line' : 'text-ent-muted'}`}>{label}</button>)}
         </nav>
-      </div>}
-      {role === 'director' && taskMetrics && (
-        <div aria-label="Coordination task metrics" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      )}
+      {role === 'director' && workspaceTab === 'plans' && taskMetrics && (
+        <div aria-label="Coordination task metrics" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {[
-            ['Pending care coordination tasks', taskMetrics.activeTasks],
             ['Tasks unable to proceed', taskMetrics.blockedTasks],
-            ['Tasks past their deadline', taskMetrics.overdueTasks],
             ['Completed tasks requiring review', taskMetrics.reviewPending],
             ['Caregivers awaiting confirmation', taskMetrics.unacknowledgedInstructions],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-lg border border-ent-line p-2 text-center">
               <div className="text-lg font-bold text-ent-ink">{value}</div>
-              <div className="text-[11px] text-ent-muted">{label}</div>
+              <div className="text-xs text-ent-muted">{label}</div>
             </div>
           ))}
-        </div>
-      )}
-      {role === 'director' && report && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="rounded-lg border border-ent-line p-2 text-center">
-            <div className="text-lg font-bold text-ent-ink">{report.requestsOverdue}</div>
-            <div className="text-[11px] text-ent-muted">Provider responses overdue</div>
-          </div>
-          <div className="rounded-lg border border-ent-line p-2 text-center">
-            <div className="text-lg font-bold text-ent-ink">{report.documentsPendingAdministrativeReview}</div>
-            <div className="text-[11px] text-ent-muted">Documents awaiting review</div>
-          </div>
-          <div className="rounded-lg border border-ent-line p-2 text-center">
-            <div className="text-lg font-bold text-ent-ink">{report.documentsPendingClinicalApproval}</div>
-            <div className="text-[11px] text-ent-muted">Clinical approvals required</div>
-          </div>
-          <div className="rounded-lg border border-ent-line p-2 text-center">
-            <div className="text-lg font-bold text-ent-ink">{report.activeCoordinationPlans}</div>
-            <div className="text-[11px] text-ent-muted">Active patient coordination plans</div>
-          </div>
         </div>
       )}
 
