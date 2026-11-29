@@ -93,6 +93,7 @@ export default function ClinicalCoordinationPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const requestLoadSequence = useRef(0);
   const [requestDocs, setRequestDocs] = useState<{ direction: string; document: ClinicalDocument }[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
   const [requestDetailError, setRequestDetailError] = useState<string | null>(null);
@@ -164,11 +165,13 @@ export default function ClinicalCoordinationPanel({
   useEffect(() => { void refresh(); }, [refresh]);
 
   const openRequest = useCallback(async (id: string) => {
+    const sequence = ++requestLoadSequence.current;
     setSelectedRequestId(id);
     setRequestDetailError(null);
     setEvents([]);
     setRequestDocs([]);
     const [docs, evts] = await Promise.all([getDocumentsForRequest(id), getRequestEvents(id)]);
+    if (sequence !== requestLoadSequence.current) return;
     setRequestDocs(docs.data ?? []);
     setEvents(evts.data ?? []);
     setRequestDetailError([docs.error, evts.error].filter((message): message is string => !!message).join(' · ') || null);
@@ -410,6 +413,7 @@ export default function ClinicalCoordinationPanel({
       if (r.error) { toast.error(r.error); return; }
       toast.success('Request cancelled.');
       await refresh();
+      if (selectedRequestId === requestId) await openRequest(requestId);
     } finally { setBusy(false); }
   };
 
@@ -456,6 +460,7 @@ export default function ClinicalCoordinationPanel({
       if (r.error) { toast.error(r.error); return; }
       toast.success('Reviewed document shared securely with the authorized provider.');
       await openRequest(selectedRequest.id);
+      if (role === 'director') await refresh();
     } finally { setBusy(false); }
   };
 
@@ -486,6 +491,7 @@ export default function ClinicalCoordinationPanel({
       if (result.error) { toast.error(result.error); return; }
       toast.success('Reviewed provider document shared with the patient portal.');
       if (selectedRequestId) await openRequest(selectedRequestId);
+      if (role === 'director') await refresh();
     } finally { setBusy(false); }
   };
 
@@ -781,7 +787,7 @@ export default function ClinicalCoordinationPanel({
 
       {role === 'director' && (
         <div hidden={workspaceTab !== 'conversations'} id="hcn-clinical-conversations"><p className="text-xs text-ent-muted mb-2">Read secure provider messages and continue conversations when additional information is needed.</p><DirectorProviderConversations organizationId={orgId} userId={userId}
-          patients={patients} providers={providers} /></div>
+          patients={patients} providers={providers} onDirectorReview={refresh} /></div>
       )}
 
       {role === 'director' && workspaceTab === 'reviews' && (
@@ -817,7 +823,7 @@ export default function ClinicalCoordinationPanel({
           <label className="block text-xs">Clinical request
             <select className="block w-full rounded-lg border border-ent-line p-2 text-sm" value={selectedRequestId ?? ''} onChange={e => {
               if (e.target.value) void openRequest(e.target.value);
-              else { setSelectedRequestId(null); setEvents([]); setRequestDocs([]); setRequestDetailError(null); }
+              else { ++requestLoadSequence.current; setSelectedRequestId(null); setEvents([]); setRequestDocs([]); setRequestDetailError(null); }
             }}>
               <option value="">Select a clinical request…</option>
               {requests.map(request => <option key={request.id} value={request.id}>{request.title}</option>)}
