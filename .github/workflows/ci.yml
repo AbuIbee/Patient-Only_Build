@@ -155,7 +155,7 @@ jobs:
           export MMA_E2E_FRONTEND_BASE=http://127.0.0.1:5280
           export MMA_E2E_API_BASE="$MMA_TEST_API_BASE"
           export MMA_E2E_DB_CONTAINER="$MMA_TEST_DB_CONTAINER"
-          npx playwright test --project=chromium \
+          PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/clinical-acceptance.json npx playwright test --project=chromium --reporter=html,json \
             tests/e2e_self_service_onboarding_ui.spec.ts \
             tests/e2e_hcn_coordination_plan_ui.spec.ts \
             tests/e2e_hcn_director_clinical_coordination.spec.ts \
@@ -165,6 +165,19 @@ jobs:
             tests/e2e_hcn_master28_provider_messaging.spec.ts \
             tests/e2e_hcn_master28_office_owner_approval.spec.ts \
             tests/e2e_hcn_master28_owner_office_approval.spec.ts
+      - name: Reject missing, skipped, failed or flaky mandatory browser evidence
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync('test-results/clinical-acceptance.json', 'utf8'));
+          const { expected, unexpected, flaky, skipped } = report.stats ?? {};
+          if (![expected, unexpected, flaky, skipped].every(Number.isInteger) ||
+              expected < 16 || unexpected !== 0 || flaky !== 0 || skipped !== 0 ||
+              (report.errors?.length ?? 0) !== 0) {
+            throw new Error('Clinical browser acceptance rejected: ' + JSON.stringify(report.stats ?? {}));
+          }
+          console.log('Clinical browser acceptance: ' + expected + ' passed; zero failures, skips or flakes.');
+          NODE
       - name: Tear down isolated browser test systems
         if: always()
         run: |
@@ -175,6 +188,26 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: clinical-playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            test-results/clinical-acceptance.json
           if-no-files-found: ignore
           retention-days: 14
+
+  clinical-acceptance-gate:
+    needs: [static-checks, integration, clinical-playwright]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all exact-run acceptance jobs to succeed
+        env:
+          STATIC_RESULT: ${{ needs.static-checks.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          BROWSER_RESULT: ${{ needs.clinical-playwright.result }}
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          test "$STATIC_RESULT" = success
+          test "$INTEGRATION_RESULT" = success
+          test "$BROWSER_RESULT" = success
+          printf 'Acceptance jobs succeeded for %s\n' "$CANDIDATE_SHA"
