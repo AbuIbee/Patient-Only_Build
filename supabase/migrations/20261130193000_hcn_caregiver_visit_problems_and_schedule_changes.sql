@@ -134,6 +134,7 @@ ON public.hcn_caregiver_schedule_changes FOR SELECT TO authenticated USING (
        AND l.status='active' AND l.license_number IS NOT NULL
     WHERE m.organization_id=hcn_caregiver_schedule_changes.organization_id AND m.user_id=auth.uid() AND m.status='active'
       AND (m.user_id=previous_caregiver_id OR m.user_id=next_caregiver_id)
+      AND hcn_private.current_staff_patient_v1(organization_id,patient_id,'caregiver')
   ) OR hcn_private.current_director_patient_v1(organization_id,patient_id)
 );
 CREATE TABLE public.hcn_caregiver_schedule_change_receipts(
@@ -187,6 +188,7 @@ BEGIN
       AND l.status='active' AND l.license_number IS NOT NULL
     WHERE m.organization_id=v.organization_id AND m.user_id=auth.uid() AND m.status='active'
       AND (m.user_id=v.previous_caregiver_id OR m.user_id=v.next_caregiver_id)
+      AND hcn_private.current_staff_patient_v1(v.organization_id,v.patient_id,'caregiver')
   ) THEN RAISE EXCEPTION 'Schedule-change acknowledgment is not authorized' USING ERRCODE='42501';
   END IF;
   INSERT INTO public.hcn_caregiver_schedule_change_receipts(change_id,user_id)
