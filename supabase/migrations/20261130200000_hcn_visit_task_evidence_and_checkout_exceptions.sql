@@ -174,22 +174,24 @@ USING(EXISTS(SELECT 1 FROM public.hcn_checkout_exceptions e WHERE e.id=exception
 CREATE FUNCTION public.hcn_request_checkout_exception(
   p_visit uuid,p_kind text,p_reason text
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
-DECLARE v public.caregiver_visits;v_id uuid;v_status text;
+DECLARE v public.caregiver_visits;v_id uuid;
 BEGIN
   SELECT * INTO v FROM public.caregiver_visits WHERE id=p_visit AND caregiver_id=auth.uid() FOR UPDATE;
   IF v.id IS NULL OR v.status<>'in_progress' OR v.actual_start IS NULL
      OR NOT hcn_private.current_staff_patient_v1(v.organization_id,v.patient_id,'caregiver')
   THEN RAISE EXCEPTION 'Current licensed in-progress caregiver visit required'
     USING ERRCODE='42501'; END IF;
-  IF p_kind NOT IN ('urgent_safety','operational')
+  -- Only operational exceptions can be requested separately. Issuing a
+  -- provisional emergency token without departing would bypass checkout guards.
+  -- Urgent safety has one atomic entry point: hcn_caregiver_emergency_checkout.
+  IF p_kind IS DISTINCT FROM 'operational'
     OR char_length(btrim(coalesce(p_reason,''))) NOT BETWEEN 30 AND 2000 THEN
-    RAISE EXCEPTION 'Provide an exceptional checkout reason of 30-2000 characters'
+    RAISE EXCEPTION 'Only operational exception requests are allowed here; use the audited urgent safety checkout for emergencies'
       USING ERRCODE='22023';
   END IF;
-  v_status:=CASE WHEN p_kind='urgent_safety' THEN 'provisional' ELSE 'pending' END;
   INSERT INTO public.hcn_checkout_exceptions(
     visit_id,organization_id,patient_id,caregiver_id,kind,reason,status
-  ) VALUES(v.id,v.organization_id,v.patient_id,auth.uid(),p_kind,btrim(p_reason),v_status)
+  ) VALUES(v.id,v.organization_id,v.patient_id,auth.uid(),'operational',btrim(p_reason),'pending')
   ON CONFLICT(visit_id,kind) DO NOTHING RETURNING id INTO v_id;
   IF v_id IS NULL THEN
     SELECT id INTO v_id FROM public.hcn_checkout_exceptions
@@ -287,7 +289,20 @@ BEGIN
     RAISE EXCEPTION 'Describe urgent circumstances in at least 30 characters'
       USING ERRCODE='22023';
   END IF;
-  v_exception:=public.hcn_request_checkout_exception(p_visit,'urgent_safety',p_reason);
+  -- Create provisional approval and complete urgent checkout in the SAME
+  -- database transaction. A direct call to hcn_request_checkout_exception
+  -- must never manufacture the emergency bypass.
+  INSERT INTO public.hcn_checkout_exceptions(
+    visit_id,organization_id,patient_id,caregiver_id,kind,reason,status
+  ) VALUES(v.id,v.organization_id,v.patient_id,auth.uid(),
+    'urgent_safety',btrim(p_reason),'provisional')
+  ON CONFLICT(visit_id,kind) DO NOTHING RETURNING id INTO v_exception;
+  IF v_exception IS NULL THEN
+    RAISE EXCEPTION 'An urgent checkout exception already exists for this visit'
+      USING ERRCODE='23505';
+  END IF;
+  INSERT INTO public.hcn_checkout_exception_events(exception_id,actor_id,event_type,note)
+  VALUES(v_exception,auth.uid(),'requested',NULL);
   UPDATE public.caregiver_visits
   SET status='completed',actual_end=now(),updated_at=now(),
     visit_notes='URGENT SAFETY EXCEPTION: documentation and required task completion not verified. Director review required. Reason: '||btrim(p_reason)
