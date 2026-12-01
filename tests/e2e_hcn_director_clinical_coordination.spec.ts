@@ -98,7 +98,7 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     // CC-03: all six operational metrics must have real numeric values.
     for (const label of ['Open tasks', 'Overdue tasks', 'Documents to review', 'Clinical approvals', 'Overdue requests', 'Active care coordination plans']) {
       const counter = overview.getByRole('button').filter({ hasText: label }).locator('span').first();
-      await expect(counter, 'Metric ' + label + ' must load').toHaveText(/^\\d+$/);
+      await expect(counter, 'Metric ' + label + ' must load').toHaveText(/^[0-9]+$/);
     }
     // CC-04: every workspace destination must activate a visible panel.
     const tabs = [
@@ -213,12 +213,17 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await expect(standalone).toBeVisible({ timeout: 15000 });
     const attention = page.getByRole('region', { name: 'Needs Your Attention' });
     await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toBeVisible();
+    // CC-03: the overview and attention widgets must match the actual queue state.
+    await expect(overview.getByRole('button').filter({ hasText: 'Documents to review' }).locator('span').first()).toHaveText('1');
+    await expect(overview.getByRole('button').filter({ hasText: 'Clinical approvals' }).locator('span').first()).toHaveText('0');
     await standalone.getByRole('button', { name: 'Forward for clinical review', exact: true }).click();
     await expect(standalone).toHaveCount(0);
     await queue.getByRole('button', { name: 'Clinical approval', exact: true }).click();
     await expect(standalone).toBeVisible();
     await expect(attention.getByRole('heading', { name: '1 · Clinical approvals required', exact: true })).toBeVisible();
     await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toHaveCount(0);
+    await expect(overview.getByRole('button').filter({ hasText: 'Documents to review' }).locator('span').first()).toHaveText('0');
+    await expect(overview.getByRole('button').filter({ hasText: 'Clinical approvals' }).locator('span').first()).toHaveText('1');
     await expect(standalone.getByRole('button', { name: /clinically approve/i })).toHaveCount(0);
     expect(sql("SELECT review_status FROM hcn_clinical_documents WHERE id='"+standaloneId+"';")).toBe('forwarded_for_clinical_review');
     await workspace.getByRole('button', { name: 'Event History', exact: true }).click();
