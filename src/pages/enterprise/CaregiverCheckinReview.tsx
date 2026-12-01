@@ -93,12 +93,12 @@ export default function CaregiverCheckinReview({ visitId, onVerified }: {
         <p className="text-sm">Patient: {display(review.patient.name)}</p>
         <p className="text-sm">Safety instructions: {display(review.patient.safetyInstructions)}</p>
         <p className="text-sm">Communication: {display(review.patient.communicationNeeds)}</p>
-        <p className="text-sm">Code status: {display(review.patient.codeStatus)}</p>
+        <p className="text-sm">Recorded code status: {display(review.patient.codeStatus)} · Source: {display(review.patient.codeStatusSource,'Unverified source — follow authorized office protocol')}</p>
         <p className="text-sm">Emergency contact: {display(review.patient.emergencyName)} · {display(review.patient.emergencyPhone)}</p>
         <p className="text-sm">Preferred hospital: {display(review.patient.preferredHospital)}</p>
         {review.allergies.map((a,i)=><div key={a.allergen+'-'+i}
           className="rounded border-l-4 border-red-700 bg-red-50 p-2 text-sm">
-          <strong>Allergy: {a.allergen}</strong> · Severity: {display(a.severity)} · Reaction: {display(a.reaction)}
+          <strong>Reported allergy: {a.allergen}</strong> · Severity: {display(a.severity)} · Reaction: {display(a.reaction)} · Source: {display(a.source,'Not verified')}
         </div>)}
         {review.allergies.length===0&&<p className="text-xs text-ent-rust">
           No allergy entries returned. This does not establish that the patient has no allergies.
