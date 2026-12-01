@@ -193,6 +193,7 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
                   className="block w-full rounded-xl border border-ent-line bg-white px-3 py-2 font-normal" />
               </label>
               <CaregiverOfflineCheckoutDraft orgId={organizationId} patientId={patientId} visitId={visit.id}
+                assignedCaregiverId={visit.caregiverId}
                 notes={notes} departure={departure}
                 outcomes={Object.fromEntries(Object.entries(outcomes)) as Record<string,string>}
                 onRestored={draft => {
