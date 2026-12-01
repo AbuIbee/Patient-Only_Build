@@ -2,7 +2,7 @@
 // Fails closed when target is absent through tests/integration/_runtime.
 import { randomUUID, randomBytes } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { authSignUp, authDeleteUser, login, rpc, http, sql } from './_runtime';
+import { authSignUp, authDeleteUser, login, rpc, sql } from './_runtime';
 
 const org=randomUUID(),secondOrg=randomUUID(),stamp=randomUUID();
 const pw=randomBytes(24).toString('hex');
