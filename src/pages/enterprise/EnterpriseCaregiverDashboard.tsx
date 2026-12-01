@@ -162,6 +162,7 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
   const [openPatient, setOpenPatient] = useState<string | null>(() => parseEnterprisePath(basePath).openPatient);
   const [calendarDay, setCalendarDay] = useState(() => new Date());
   const [visitId, setVisitId] = useState<string | null>(() => parseEnterprisePath(basePath).visitId);
+  const [focusedEscalationId,setFocusedEscalationId]=useState<string|null>(null);
   // MMA-ENT-CAREGIVER-MASTER-003 D05 (P1): which record tab to land on
   // when openPatient is set from a destination-specific patient picker
   // (e.g. "Select a patient to record or review Shift Handoffs" should
@@ -381,7 +382,10 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
         </div>
       ) : (
         <div className="space-y-5">
-          {nav === 'dashboard' && <DashboardView patients={patients} orgId={orgId} onNavigate={navigateTo} onOpenVisit={visit => navigateTo('schedule', visit.patientId, 'overview', visit.id)} onPatientRegistered={() => { void load(); }} />}
+          {nav === 'dashboard' && <DashboardView patients={patients} orgId={orgId} onNavigate={navigateTo}
+            onOpenEscalation={(id)=>{setFocusedEscalationId(id);navigateTo('alerts');}}
+            onOpenVisit={visit => navigateTo('schedule', visit.patientId, 'overview', visit.id)}
+            onPatientRegistered={() => { void load(); }} />}
           {nav === 'patients' && (
             <>
               <CaregiverVisitCalendar key={orgId} orgId={orgId} patients={patients} selectedDay={calendarDay} onSelectDay={setCalendarDay}
@@ -406,7 +410,8 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
             </>
           )}
           {nav === 'handoffs' && <PatientsListView patients={patients} onOpenPatient={(id) => navigateTo('patients', id, 'handoffs')} title="Select a patient to record or review Shift Handoffs" />}
-          {nav === 'alerts' && <><CareEscalationPanel orgId={orgId} role="caregiver" patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/><AlertsView patients={patients} orgId={orgId} onOpenPatient={(id) => navigateTo('patients', id, 'safety')} /></>}
+          {nav === 'alerts' && <><CareEscalationPanel orgId={orgId} role="caregiver" focusedEscalationId={focusedEscalationId}
+            patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/><AlertsView patients={patients} orgId={orgId} onOpenPatient={(id) => navigateTo('patients', id, 'safety')} /></>}
           {nav === 'careTeam' && <><CareTeamView orgId={orgId} patients={patients} /><CaregiverPatientCareTeam key={orgId} orgId={orgId} patients={patients} /><ClinicalCoordinationPanel orgId={orgId} userId={state.currentUser?.id ?? ''} role="caregiver" patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/></>}
           {nav === 'documents' && <PatientsListView patients={patients} onOpenPatient={(id) => navigateTo('patients', id)} title="Select a patient to view their Documents" />}
           {nav === 'organization' && <OrganizationView orgId={orgId} orgName={orgName} patients={patients} />}
@@ -496,9 +501,10 @@ interface AttentionItem {
 // Care communications] two-column layout. Every figure below comes
 // from the real queries this component already runs — nothing here is
 // a design-example placeholder value.
-function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegistered }: {
+function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegistered, onOpenEscalation }: {
   patients: StaffPatient[]; orgId: string; onNavigate: (nav: NavItem, patientId?: string, initialTab?: TabKey) => void;
   onOpenVisit: (visit: CaregiverVisit) => void; onPatientRegistered: () => void;
+  onOpenEscalation:(id:string)=>void;
 }) {
   const { state } = useApp();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -928,7 +934,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
               </ul>
             )}
             <CaregiverResponseTracker orgId={orgId} onOutstandingCount={setOperationalAttentionCount}
-              onOpenEscalations={() => onNavigate('alerts')} />
+              onOpenEscalations={onOpenEscalation} />
           </Card>
 
         </div>
