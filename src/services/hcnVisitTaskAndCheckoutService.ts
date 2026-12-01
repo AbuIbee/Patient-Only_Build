@@ -75,3 +75,11 @@ export async function directorReviewCheckoutException(
   });
   return {data:error?null:data===true,error:error?.message??null};
 }
+
+
+export async function listDirectorVisitTaskAssignments(visitId:string)
+  :Promise<Result<Array<{task_id:string;required:boolean}>>> {
+  const {data,error}=await supabase.rpc('hcn_director_get_visit_task_assignments',{p_visit:visitId});
+  return {data:error?null:data as Array<{task_id:string;required:boolean}>,
+    error:error?.message??null};
+}
