@@ -150,10 +150,20 @@ test('a caregiver completes the selected visit inside the patient chart and the 
     await expect(page.getByRole('navigation', { name: 'Visit chart shortcuts' }).getByRole('button', { name: 'Medications' })).toBeVisible();
 
     const visit = page.getByRole('region', { name: 'Patient visit' });
-    await visit.getByRole('button', { name: 'Confirm Review & Check In' }).click();
+    await visit.getByRole('button', { name: 'Check In', exact: true }).click();
     await expect(visit.getByText(/^Checked in:/)).toBeVisible();
+    await expect(visit.getByRole('region', { name: 'Upon check-in patient update review' })).toBeVisible();
+    // Update review must occur after server check-in; before that the
+    // caregiver cannot truthfully acknowledge information not displayed.
+    await expect(visit.getByRole('button', { name: 'Check Out', exact: true })).toBeDisabled();
     await page.reload();
     await expect(visit.getByText(/^Checked in:/)).toBeVisible();
+    const review = visit.getByRole('region', { name: 'Upon check-in patient update review' });
+    await expect(review.getByText('Critical patient safety snapshot')).toBeVisible();
+    for (const checkbox of await review.getByRole('group', { name: 'Required update acknowledgments' })
+      .getByRole('checkbox').all()) await checkbox.check();
+    await review.getByRole('button', { name: 'Acknowledge all applicable updates' }).click();
+    await expect(review.getByText('Current patient updates acknowledged')).toBeVisible();
     await visit.getByRole('button', { name: 'Check Out', exact: true }).click();
     const submit = visit.getByRole('button', { name: 'Submit & Check Out' });
     await expect(submit).toBeDisabled();
