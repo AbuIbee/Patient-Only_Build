@@ -8,6 +8,7 @@ export type CheckinReview = {
   patientId: string;
   lastReviewedAt: string | null;
   current: boolean;
+  reviewToken: string;
   changes: { instructions: boolean; safety: boolean; medications: boolean; notes: boolean; handoffs: boolean };
   patient: {
     name: string; safetyInstructions: string | null; codeStatus: string | null; codeStatusSource: string | null;
@@ -45,10 +46,11 @@ export async function getCheckinReview(visitId: string): Promise<CheckedResult<C
 }
 
 /** Never acknowledge data in the check-in handler itself. The caregiver must see the snapshot first. */
-export async function acknowledgeCheckinReview(visitId: string, handoffIds: string[]): Promise<CheckedResult<string>> {
+export async function acknowledgeCheckinReview(visitId: string, handoffIds: string[], reviewToken: string): Promise<CheckedResult<string>> {
   const { data, error } = await db.rpc('hcn_acknowledge_checkin_review', {
     p_visit_id: visitId, p_sections: PREVISIT_SECTIONS.map(section => section.id),
     p_handoff_ids: handoffIds, p_attestation: PREVISIT_ATTESTATION,
+    p_review_token: reviewToken,
   });
   return { data: error ? null : data as string, error: error?.message ?? null };
 }
