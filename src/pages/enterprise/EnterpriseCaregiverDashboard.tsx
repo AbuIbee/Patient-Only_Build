@@ -29,6 +29,7 @@ import { regenerateActivationLink } from '@/services/caregiverRegistrationServic
 import { getMyConversationsResult, createConversation, searchMyConversationsResult, type ConversationSummary } from '@/services/communicationsService';
 import CareConversations, { ConversationThread } from '@/components/communications/CareConversations';
 import CaregiverAssistanceAction from './CaregiverAssistanceAction';
+import CaregiverResponseTracker from './CaregiverResponseTracker';
 import { inviteTherapist } from '@/services/therapistConnectionService';
 import { getHelpActivationHistory } from '@/services/helpActivationService';
 import { requestAccountDeletion, cancelAccountDeletionRequest, getMyAccountDeletionRequestsResult, type AccountDeletionRequest } from '@/services/accountDeletionService';
@@ -506,6 +507,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
   const [recentUpdates, setRecentUpdates] = useState<{ patientName: string; note: string; at: string }[]>([]);
   const [medConcerns, setMedConcerns] = useState<{ patientName: string; medName: string; status: string; at: string }[]>([]);
   const [unacknowledgedHandoffs, setUnacknowledgedHandoffs] = useState(0);
+  const [operationalAttentionCount, setOperationalAttentionCount] = useState(0);
   const [missingVisitNotes, setMissingVisitNotes] = useState(0);
   const [unfinishedCareLists, setUnfinishedCareLists] = useState(0);
   // MMA-CODEX-011 011-10 (H02, P2): the locked requirement names FIVE
@@ -755,7 +757,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
   const todayVisits = visits.filter(v => v.status === 'in_progress' || isToday(v.scheduledStart));
   const nextVisit = selectCurrentOrNextVisit(todayVisits);
   const nextVisitPatient = nextVisit ? patients.find((p) => p.patientId === nextVisit.patientId) : undefined;
-  const needsAttentionCount = incidents.length + helpCount + unacknowledgedHandoffs + missingVisitNotes + unfinishedCareLists;
+  const needsAttentionCount = incidents.length + helpCount + unacknowledgedHandoffs + missingVisitNotes + unfinishedCareLists + operationalAttentionCount;
 
   const now = new Date();
   const hour = now.getHours();
@@ -888,10 +890,10 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
           <Card>
             <div className="flex items-center justify-between">
               <h2 className="hcn-caregiver-panel-title">Needs your attention</h2>
-              {attentionItems.length > 0 && <span className="text-[11px] font-semibold text-ent-bronze bg-ent-amber px-2.5 py-1 rounded-full">{attentionItems.length} item{attentionItems.length === 1 ? '' : 's'}</span>}
+              {needsAttentionCount > 0 && <span className="text-[11px] font-semibold text-ent-bronze bg-ent-amber px-2.5 py-1 rounded-full">{needsAttentionCount} item{needsAttentionCount === 1 ? '' : 's'}</span>}
             </div>
             {!loadingExtra && attentionItems.length === 0 ? (
-              <p className="text-sm text-ent-muted">Nothing needs your attention right now.</p>
+              <p className="text-sm text-ent-muted">No additional existing alerts. Checking operational changes and escalation responses below.</p>
             ) : (
               <ul className="space-y-2.5">
                 {attentionItems.map((item) => {
@@ -923,6 +925,8 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
                 })}
               </ul>
             )}
+            <CaregiverResponseTracker orgId={orgId} onOutstandingCount={setOperationalAttentionCount}
+              onOpenEscalations={() => onNavigate('alerts')} />
           </Card>
 
         </div>
