@@ -72,7 +72,7 @@ const draftKey=(userId:string,visitId:string)=>userId+':'+visitId;
 async function derive(passphrase:string,salt:Uint8Array) {
   const input=await crypto.subtle.importKey('raw',encoder.encode(passphrase),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({
-    name:'PBKDF2',salt,hash:'SHA-256',iterations:ITERATIONS,
+    name:'PBKDF2',salt:Uint8Array.from(salt).buffer,hash:'SHA-256',iterations:ITERATIONS,
   },input,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 
@@ -88,8 +88,8 @@ export async function saveProtectedCheckoutDraft(
     const salt=crypto.getRandomValues(new Uint8Array(16));
     const cryptoKey=await derive(passphrase,salt);
     const ciphertext=new Uint8Array(await crypto.subtle.encrypt({
-      name:'AES-GCM',iv,
-    },cryptoKey,encoder.encode(JSON.stringify(payload))));
+      name:'AES-GCM',iv:Uint8Array.from(iv).buffer,
+    },cryptoKey,Uint8Array.from(encoder.encode(JSON.stringify(payload))).buffer));
     const savedAt=new Date().toISOString();
     const row:EncryptedRow={
       key:draftKey(payload.userId,payload.visitId),savedAt,
@@ -129,8 +129,8 @@ export async function restoreProtectedCheckoutDraft(
     if(!row||row.expiresAt<Date.now())return {data:null,error:'No valid encrypted draft exists for this visit.'};
     const cryptoKey=await derive(passphrase,decodeBase64(row.salt));
     const plaintext=await crypto.subtle.decrypt({
-      name:'AES-GCM',iv:decodeBase64(row.iv),
-    },cryptoKey,decodeBase64(row.ciphertext));
+      name:'AES-GCM',iv:Uint8Array.from(decodeBase64(row.iv)).buffer,
+    },cryptoKey,Uint8Array.from(decodeBase64(row.ciphertext)).buffer);
     const decoded=JSON.parse(new TextDecoder().decode(plaintext)) as CheckoutDraftContent;
     if(decoded.userId!==userId||decoded.visitId!==visitId||decoded.orgId!==orgId||decoded.patientId!==patientId)
       return {data:null,error:'Draft identity does not match the current authorized visit.'};
