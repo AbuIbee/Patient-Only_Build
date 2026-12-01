@@ -242,7 +242,10 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
       const fullPanel = await page.locator('section[aria-label="Clinical Coordination"]').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       expect(fullPanel.scroll).toBeLessThanOrEqual(fullPanel.client + 1);
       await testInfo.attach('clinical-review-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
-      await workspace.getByRole('button', { name: 'Provider Directory', exact: true }).click();
+      const keyboardTab = workspace.getByRole('button', { name: 'Provider Directory', exact: true });
+      await keyboardTab.focus();
+      await page.keyboard.press('Enter');
+      await expect(keyboardTab).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory', exact: true })).toBeVisible();
       await testInfo.attach('clinical-directory-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
       await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
