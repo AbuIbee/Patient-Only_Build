@@ -9,6 +9,7 @@ DECLARE
   v_patient uuid:=gen_random_uuid();
   v_org uuid:=gen_random_uuid();
   v_visit uuid:=gen_random_uuid();
+  v_second uuid;
   v_case uuid;
   v_deny boolean;
   v_attestation text := 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.';
@@ -47,47 +48,68 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub',v_carer::text,true);
   v_deny:=false;
-  BEGIN PERFORM public.start_caregiver_visit(v_visit);
-  EXCEPTION WHEN invalid_parameter_value THEN v_deny:=true; END;
-  INSERT INTO hcn_ops_results VALUES('visit cannot start before acknowledgment',v_deny);
+  BEGIN
+    PERFORM public.hcn_acknowledge_checkin_review(
+      v_visit,v_sections,ARRAY[]::uuid[],v_attestation,repeat('0',32));
+  EXCEPTION WHEN invalid_parameter_value OR insufficient_privilege THEN v_deny:=true; END;
+  INSERT INTO hcn_ops_results VALUES('review cannot be acknowledged before check-in',v_deny);
 
+  INSERT INTO hcn_ops_results VALUES('visit checks in before reviewing updates',
+    (public.start_caregiver_visit(v_visit)).status='in_progress');
   v_deny:=false;
-  BEGIN PERFORM public.hcn_acknowledge_previsit(v_visit,ARRAY['patient_updates'],v_attestation);
+  BEGIN
+    PERFORM public.hcn_acknowledge_checkin_review(
+      v_visit,ARRAY['patient_updates'],ARRAY[]::uuid[],v_attestation,
+      public.hcn_get_checkin_review(v_visit)->>'reviewToken');
   EXCEPTION WHEN invalid_parameter_value THEN v_deny:=true; END;
   INSERT INTO hcn_ops_results VALUES('incomplete five-section review rejected',v_deny);
-  INSERT INTO hcn_ops_results VALUES('complete review saved',
-    public.hcn_acknowledge_previsit(v_visit,v_sections,v_attestation) IS NOT NULL);
-  INSERT INTO hcn_ops_results VALUES('review receipt current',public.hcn_is_previsit_current(v_visit));
+  INSERT INTO hcn_ops_results VALUES('complete post-checkin review saved',
+    public.hcn_acknowledge_checkin_review(
+      v_visit,v_sections,ARRAY[]::uuid[],v_attestation,
+      public.hcn_get_checkin_review(v_visit)->>'reviewToken') IS NOT NULL);
+  INSERT INTO hcn_ops_results VALUES('review receipt current',
+    public.hcn_is_previsit_current(v_visit));
 
   INSERT INTO public.shift_handoffs(organization_id,patient_id,author_id,summary)
   VALUES(v_org,v_patient,v_carer,'Fictional follow-up handoff just posted');
   INSERT INTO hcn_ops_results VALUES('new handoff invalidates previous acknowledgment',
     NOT public.hcn_is_previsit_current(v_visit));
-  PERFORM public.hcn_acknowledge_previsit(v_visit,v_sections,v_attestation);
+  PERFORM public.hcn_acknowledge_checkin_review(
+    v_visit,v_sections,ARRAY[]::uuid[],v_attestation,
+    public.hcn_get_checkin_review(v_visit)->>'reviewToken');
   INSERT INTO hcn_ops_results VALUES('reacknowledge after handoff',
     public.hcn_is_previsit_current(v_visit));
 
-  -- Permission revocation MUST invalidate a previously current acknowledgment.
+  -- Existing active visit and existing review must become inaccessible
+  -- immediately when the caregiver assignment is revoked.
   UPDATE public.staff_patient_assignments SET is_active=false
     WHERE organization_id=v_org AND patient_id=v_patient AND user_id=v_carer;
   INSERT INTO hcn_ops_results VALUES('revocation invalidates existing receipt',
     NOT public.hcn_is_previsit_current(v_visit));
   v_deny:=false;
-  BEGIN PERFORM public.start_caregiver_visit(v_visit);
-  EXCEPTION WHEN invalid_parameter_value THEN v_deny:=true; END;
-  INSERT INTO hcn_ops_results VALUES('revoked caregiver cannot start with old receipt',v_deny);
+  BEGIN PERFORM public.hcn_get_checkin_review(v_visit);
+  EXCEPTION WHEN insufficient_privilege THEN v_deny:=true; END;
+  INSERT INTO hcn_ops_results VALUES('revoked caregiver cannot read checked-in patient review',v_deny);
+
   UPDATE public.staff_patient_assignments SET is_active=true
     WHERE organization_id=v_org AND patient_id=v_patient AND user_id=v_carer;
-  UPDATE public.caregiver_visits SET scheduled_start=now()+interval '31 minutes' WHERE id=v_visit;
-  v_deny:=false;
-  BEGIN PERFORM public.start_caregiver_visit(v_visit);
-  EXCEPTION WHEN invalid_parameter_value THEN v_deny:=true; END;
-  INSERT INTO hcn_ops_results VALUES('visit cannot start 31 minutes before schedule',v_deny AND EXISTS(
-    SELECT 1 FROM public.caregiver_visits WHERE id=v_visit AND status='scheduled' AND actual_start IS NULL));
+  PERFORM public.end_caregiver_visit(v_visit,'Fictional care completed after post-checkin review',now(),
+    '{"medication":"not_applicable","bloodPressure":"not_applicable","meal":"not_applicable"}'::jsonb);
 
-  UPDATE public.caregiver_visits SET scheduled_start=now()+interval '30 minutes' WHERE id=v_visit;
-  INSERT INTO hcn_ops_results VALUES('visit can start exactly 30 minutes before schedule after review',
-    (public.start_caregiver_visit(v_visit)).status='in_progress');
+  INSERT INTO public.caregiver_visits(
+    organization_id,patient_id,caregiver_id,scheduled_start,scheduled_end,status)
+  VALUES(v_org,v_patient,v_carer,now()+interval '31 minutes',
+    now()+interval '91 minutes','scheduled') RETURNING id INTO v_second;
+  v_deny:=false;
+  BEGIN PERFORM public.start_caregiver_visit(v_second);
+  EXCEPTION WHEN invalid_parameter_value THEN v_deny:=true; END;
+  INSERT INTO hcn_ops_results VALUES('visit cannot start 31 minutes before schedule',
+    v_deny AND EXISTS(SELECT 1 FROM public.caregiver_visits
+      WHERE id=v_second AND status='scheduled' AND actual_start IS NULL));
+
+  UPDATE public.caregiver_visits SET scheduled_start=now()+interval '30 minutes' WHERE id=v_second;
+  INSERT INTO hcn_ops_results VALUES('visit can start exactly 30 minutes before schedule without premature review',
+    (public.start_caregiver_visit(v_second)).status='in_progress');
 
   v_case:=public.hcn_submit_care_escalation(
     v_org,v_patient,'Fictional patient reports new dizziness and declined meal.', 'priority');
