@@ -563,7 +563,7 @@ export default function ClinicalCoordinationPanel({
             <h3 className="font-semibold text-ent-ink">Getting started with Clinical Coordination</h3>
             <div className="flex flex-wrap gap-2">
               <button type="button" aria-expanded={guideExpanded} aria-controls="hcn-clinical-guide" onClick={toggleGuide} className="rounded-lg border border-ent-line px-3 py-2 text-xs">{guideExpanded ? 'Collapse guide' : 'Expand guide'}</button>
-              <button type="button" aria-expanded={helpOpen} aria-controls="hcn-clinical-help" onClick={() => setHelpOpen(v => !v)} className="rounded-lg border border-ent-line px-3 py-2 text-xs">Help &amp; instructions</button>
+              <button type="button" ref={helpTriggerRef} aria-expanded={helpOpen} aria-controls="hcn-clinical-help" onClick={() => setHelpOpen(v => !v)} className="rounded-lg border border-ent-line px-3 py-2 text-xs">Help &amp; instructions</button>
             </div>
           </div>
           {guideExpanded && <div id="hcn-clinical-guide" className="space-y-3">
@@ -586,7 +586,20 @@ export default function ClinicalCoordinationPanel({
             </div>
             <details className="text-sm"><summary className="cursor-pointer font-semibold">View a real-world example</summary><p className="mt-2">A caregiver reports dizziness after a medication change. Follow urgent escalation protocols when applicable. Locate the physician, confirm the patient relationship, send a clarification request, review the response with authorized clinical staff, and track approved follow-up instructions.</p></details>
           </div>}
-          {helpOpen && <aside id="hcn-clinical-help" aria-label="Clinical Coordination Help" className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto border-l border-ent-line bg-white p-5 shadow-xl space-y-3"><button type="button" className="rounded-lg border border-ent-line px-3 py-2 text-xs" onClick={() => setHelpOpen(false)}>Close help</button>
+          {helpOpen && <aside id="hcn-clinical-help" role="dialog" aria-modal="true" aria-label="Clinical Coordination Help"
+            onKeyDown={event => {
+              if (event.key === 'Escape') { event.preventDefault(); setHelpOpen(false); return; }
+              if (event.key !== 'Tab') return;
+              const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+                'button:not([disabled]), summary, a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+              )).filter(node => node.getClientRects().length > 0);
+              if (!controls.length) return;
+              if (event.shiftKey && document.activeElement === controls[0]) {
+                event.preventDefault(); controls[controls.length - 1].focus();
+              } else if (!event.shiftKey && document.activeElement === controls[controls.length - 1]) {
+                event.preventDefault(); controls[0].focus();
+              }
+            }} className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto border-l border-ent-line bg-white p-5 shadow-xl space-y-3"><button type="button" className="rounded-lg border border-ent-line px-3 py-2 text-xs" ref={helpCloseRef} onClick={() => setHelpOpen(false)}>Close help</button>
             <h4 className="font-semibold text-sm">Clinical Coordination Help</h4>
             {[
               ['Does a provider need a staff license?', 'External providers may use the secure request workflow without a regular Haneen staff license.'],
