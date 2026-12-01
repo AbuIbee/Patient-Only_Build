@@ -126,3 +126,22 @@ BEGIN
   RETURN NEW;
 END;
 $fn$;
+
+
+-- The caregiver-facing status must use the same complete freshness decision
+-- as the checkout guard, not report an outdated allergy/plan as "current".
+ALTER FUNCTION public.hcn_get_checkin_review(uuid) RENAME TO hcn_get_checkin_review_v1;
+REVOKE ALL ON FUNCTION public.hcn_get_checkin_review_v1(uuid) FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION public.hcn_get_checkin_review(p_visit_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $fn$
+  SELECT jsonb_set(
+    public.hcn_get_checkin_review_v1(p_visit_id),
+    '{current}',
+    to_jsonb(
+      public.hcn_is_checkin_safety_current(p_visit_id)
+      AND public.hcn_is_previsit_current(p_visit_id)
+    )
+  );
+$fn$;
+REVOKE ALL ON FUNCTION public.hcn_get_checkin_review(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.hcn_get_checkin_review(uuid) TO authenticated;
