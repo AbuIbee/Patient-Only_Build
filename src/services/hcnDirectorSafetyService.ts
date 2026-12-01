@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CaregiverVisitProblem } from './hcnCaregiverOperationalUpdates';
+import type { CheckoutException } from './hcnVisitTaskAndCheckoutService';
 
 const db = supabase as unknown as SupabaseClient;
 export type DataResult<T> = { data: T | null; error: string | null };
@@ -30,6 +32,8 @@ export type DirectorSafetySources = {
   assistance: DataResult<CaregiverAssistanceAlert[]>;
   requiredCare: DataResult<RequiredCareSlot[]>;
   handoffReceipts: DataResult<HandoffReceipt[]>;
+  visitProblems: DataResult<CaregiverVisitProblem[]>;
+  checkoutExceptions: DataResult<CheckoutException[]>;
 };
 
 function message(error: { message: string } | null, fallback: string): string | null {
@@ -69,7 +73,7 @@ async function readHandoffReceipts(orgId: string, end: string): Promise<DataResu
 export async function loadDirectorSafetySources(orgId: string, now: number): Promise<DirectorSafetySources> {
   const until = new Date(now + 48 * 60 * 60_000).toISOString();
   const since = new Date(now - 24 * 60 * 60_000).toISOString();
-  const [assistance, requiredCare, handoffReceipts] = await Promise.all([
+  const [assistance, requiredCare, handoffReceipts, visitProblems, checkoutExceptions] = await Promise.all([
     readPaged<CaregiverAssistanceAlert>(
       'hcn_caregiver_assistance_alerts',
       'id,organization_id,patient_id,created_by,reason,status,created_at,acknowledged_by,acknowledged_at,contacted_by,contacted_at,contact_method,contact_note,resolved_by,resolved_at,resolution_note',
@@ -81,8 +85,18 @@ export async function loadDirectorSafetySources(orgId: string, now: number): Pro
       orgId, { column: 'starts_at', from: since, through: until },
     ),
     readHandoffReceipts(orgId, until),
+    readPaged<CaregiverVisitProblem>(
+      'hcn_caregiver_visit_problems',
+      'id,organization_id,patient_id,visit_id,caregiver_id,kind,reason,status,created_at,acknowledged_at,resolved_at,resolution_note',
+      orgId,
+    ),
+    readPaged<CheckoutException>(
+      'hcn_checkout_exceptions',
+      'id,organization_id,patient_id,visit_id,caregiver_id,kind,status,reason,requested_at,review_note',
+      orgId,
+    ),
   ]);
-  return { assistance, requiredCare, handoffReceipts };
+  return { assistance, requiredCare, handoffReceipts, visitProblems, checkoutExceptions };
 }
 
 export async function openCaregiverAssistanceAlert(
@@ -147,4 +161,15 @@ export async function cancelScheduledVisit(visitId: string, reason: string): Pro
   const { data, error } = await db.rpc('hcn_director_cancel_scheduled_visit',
     { p_visit: visitId, p_reason: reason });
   return error ? { data: null, error: error.message } : { data: Boolean(data), error: null };
+}
+
+
+/** Both actions are enforced by the Director's current org/patient privileges in PostgreSQL. */
+export async function directorActionCaregiverVisitProblem(
+  problemId:string,action:'acknowledge'|'resolve',note?:string,
+):Promise<DataResult<string>> {
+  const {data,error}=await db.rpc('hcn_director_action_visit_problem',{
+    p_problem:problemId,p_action:action,p_note:note??null,
+  });
+  return {data:error?null:data as string,error:error?.message??null};
 }
