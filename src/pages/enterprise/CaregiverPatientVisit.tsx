@@ -6,6 +6,8 @@ import CaregiverCheckinReview from './CaregiverCheckinReview';
 import CaregiverVisitProblemAction from './CaregiverVisitProblemAction';
 import CaregiverVisitTasks from './CaregiverVisitTasks';
 import CaregiverCheckoutExceptions from './CaregiverCheckoutExceptions';
+import CaregiverOfflineCheckoutDraft from './CaregiverOfflineCheckoutDraft';
+import { deleteProtectedCheckoutDraft } from '@/services/hcnProtectedCheckoutDraft';
 
 const CHECKOUT_ITEMS = [
   { id: 'medication', label: 'Medication taken', complete: 'Taken' },
@@ -37,6 +39,16 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
   const [notes, setNotes] = useState('');
   const [departure, setDeparture] = useState('');
   const [outcomes, setOutcomes] = useState<CheckoutOutcomes>({});
+
+  useEffect(() => {
+    if (visit?.status !== 'completed') return;
+    let active = true;
+    void supabase.auth.getUser().then(async result => {
+      if (!active || !result.data.user) return;
+      await deleteProtectedCheckoutDraft(result.data.user.id,visit.id);
+    });
+    return () => { active=false; };
+  }, [visit?.status, visit?.id]);
 
   useEffect(() => {
     let active = true;
@@ -89,6 +101,11 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
       const result = await endCaregiverVisit(visit.id, notes.trim(), departureDate.toISOString(), checklist);
       if (!result.visit) { setError(result.error ?? 'Could not check out.'); return; }
       setVisit(result.visit);
+      const authenticated = await supabase.auth.getUser();
+      if (authenticated.data.user) {
+        const cleared = await deleteProtectedCheckoutDraft(authenticated.data.user.id,visit.id);
+        if (cleared.error) setError('Checkout recorded on server; local encrypted draft deletion needs attention: '+cleared.error);
+      }
       setCheckoutOpen(false);
       setNotes('');
       setDeparture('');
@@ -175,6 +192,13 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
                   placeholder="Care provided, why any applicable task was missed, and follow-up needed."
                   className="block w-full rounded-xl border border-ent-line bg-white px-3 py-2 font-normal" />
               </label>
+              <CaregiverOfflineCheckoutDraft orgId={organizationId} patientId={patientId} visitId={visit.id}
+                notes={notes} departure={departure}
+                outcomes={Object.fromEntries(Object.entries(outcomes)) as Record<string,string>}
+                onRestored={draft => {
+                  setNotes(draft.notes);setDeparture(draft.departure);
+                  setOutcomes(draft.outcomes as CheckoutOutcomes);
+                }} />
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={actionClass} disabled={!canSubmit || pending}>{pending ? 'Saving visit…' : 'Submit & Check Out'}</button>
                 <button type="button" className={secondaryClass} disabled={pending} onClick={() => setCheckoutOpen(false)}>Cancel</button>
