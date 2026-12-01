@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+const db = supabase as unknown as SupabaseClient;
 import { PREVISIT_ATTESTATION, PREVISIT_SECTIONS } from './hcnCareOperationsService';
 
 export type CheckinReview = {
@@ -36,7 +38,7 @@ export type CheckedResult<T> = { data: T | null; error: string | null };
 
 /** Server verifies assigned caregiver, active license and visit status. */
 export async function getCheckinReview(visitId: string): Promise<CheckedResult<CheckinReview>> {
-  const { data, error } = await supabase.rpc('hcn_get_checkin_review', { p_visit_id: visitId });
+  const { data, error } = await db.rpc('hcn_get_checkin_review', { p_visit_id: visitId });
   if (error || !data || typeof data !== 'object')
     return { data: null, error: error?.message ?? 'Patient updates could not be verified; retry while connected.' };
   return { data: data as CheckinReview, error: null };
@@ -44,7 +46,7 @@ export async function getCheckinReview(visitId: string): Promise<CheckedResult<C
 
 /** Never acknowledge data in the check-in handler itself. The caregiver must see the snapshot first. */
 export async function acknowledgeCheckinReview(visitId: string, handoffIds: string[]): Promise<CheckedResult<string>> {
-  const { data, error } = await supabase.rpc('hcn_acknowledge_checkin_review', {
+  const { data, error } = await db.rpc('hcn_acknowledge_checkin_review', {
     p_visit_id: visitId, p_sections: PREVISIT_SECTIONS.map(section => section.id),
     p_handoff_ids: handoffIds, p_attestation: PREVISIT_ATTESTATION,
   });
