@@ -69,6 +69,7 @@ describe('HCN Caregiver ten-capability implementation — real authorization and
         "DELETE FROM public.hcn_caregiver_schedule_changes WHERE "+where+";"+
         "DELETE FROM public.hcn_checkin_review_versions WHERE visit_id IN"+
         "(SELECT id FROM public.caregiver_visits WHERE "+where+");"+
+        "DELETE FROM public.hcn_director_visit_actions WHERE "+where+";"+
         "DELETE FROM public.hcn_previsit_acknowledgments WHERE "+where+";"+
         "DELETE FROM public.caregiver_visits WHERE "+where+";"+
         "DELETE FROM public.tasks WHERE patient_id="+q(ids.patient)+";"+
