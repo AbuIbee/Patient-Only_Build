@@ -61,8 +61,13 @@ describe('MMA-PROF-ONBOARD-004 monthly billing component (migration 164)', () =>
     // The anchor is either "next calendar month" or, when that was too
     // close, "the month after next" -- never anything else.
     const now = new Date();
-    const nextMonth = now.getUTCMonth() === 11 ? 1 : now.getUTCMonth() + 2;
-    const nextMonthYear = now.getUTCMonth() === 11 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
+    const chicagoParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago', year: 'numeric', month: 'numeric',
+    }).formatToParts(now);
+    const chicagoMonth = Number(chicagoParts.find(part => part.type === 'month')?.value);
+    const chicagoYear = Number(chicagoParts.find(part => part.type === 'year')?.value);
+    const nextMonth = chicagoMonth === 12 ? 1 : chicagoMonth + 1;
+    const nextMonthYear = chicagoMonth === 12 ? chicagoYear + 1 : chicagoYear;
     const monthAfterNext = nextMonth === 12 ? 1 : nextMonth + 1;
     const monthAfterNextYear = nextMonth === 12 ? nextMonthYear + 1 : nextMonthYear;
     const [year, month] = anchor.anchor_date.split('-').map(Number);
