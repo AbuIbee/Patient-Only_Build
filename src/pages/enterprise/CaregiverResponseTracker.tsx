@@ -8,7 +8,7 @@ import {
 const format=(date:string|null)=>date?new Date(date).toLocaleString():'Time not recorded';
 
 export default function CaregiverResponseTracker({ orgId, onOpenEscalations, onOutstandingCount }: {
-  orgId:string;onOpenEscalations:()=>void;onOutstandingCount?:(count:number)=>void;
+  orgId:string;onOpenEscalations:(recordId:string)=>void;onOutstandingCount?:(count:number)=>void;
 }) {
   const [snapshot,setSnapshot]=useState<CaregiverOperationalSnapshot|null>(null);
   const [error,setError]=useState<string|null>(null);
@@ -102,11 +102,12 @@ export default function CaregiverResponseTracker({ orgId, onOpenEscalations, onO
         {e.clinicalNote&&<p>Clinical review: {e.clinicalNote}</p>}
         {e.resolutionNote&&<p>Recorded resolution: {e.resolutionNote}</p>}
         <p className="text-xs text-ent-muted">Original report: {e.id.slice(0,8)}</p>
+        <button type="button" onClick={()=>onOpenEscalations(e.id)}
+          className="min-h-10 text-xs font-semibold text-ent-forest hover:underline">
+          Open this exact care escalation report
+        </button>
       </details>)}
-      <button type="button" onClick={onOpenEscalations}
-        className="min-h-10 text-xs font-semibold text-ent-forest hover:underline">
-        Open original care escalation records
-      </button>
+
     </section>}
     {snapshot&&!changes.length&&!problems.length&&!escalations.some(e=>e.status!=='resolved')&&
       <p className="text-xs text-ent-muted">No outstanding schedule changes, coverage reports or care escalations.</p>}
