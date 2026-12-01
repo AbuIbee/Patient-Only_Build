@@ -35,17 +35,38 @@ async function seedOrgWithStaff(label: string, clinicalRole: 'medical_profession
 }
 
 async function cleanup(orgId: string, patientId: string, userIds: string[]) {
+  // Delete only this test organization's fictional child records in FK dependency order.
+  // Keep production audit FKs and delete safeguards intact; no CASCADE or schema changes.
   sql(`
-    DELETE FROM hcn_previsit_acknowledgments WHERE organization_id = '${orgId}';
-    DELETE FROM caregiver_visits WHERE organization_id = '${orgId}';
-    DELETE FROM hcn_patient_provider_associations WHERE organization_id = '${orgId}';
-    DELETE FROM hcn_healthcare_providers WHERE organization_id = '${orgId}';
-    DELETE FROM staff_patient_assignments WHERE organization_id = '${orgId}';
-    DELETE FROM covered_patient_memberships WHERE organization_id = '${orgId}';
-    DELETE FROM organization_memberships WHERE organization_id = '${orgId}';
-    DELETE FROM organization_licenses WHERE organization_id = '${orgId}';
-    DELETE FROM organizations WHERE id = '${orgId}';
-    DELETE FROM patients WHERE id = '${patientId}';
+    DELETE FROM public.hcn_visit_task_receipt_events WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_visit_task_receipts WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_visit_required_tasks WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_checkout_exception_events WHERE exception_id IN
+      (SELECT id FROM public.hcn_checkout_exceptions WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_checkout_exceptions WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_caregiver_visit_problem_events WHERE problem_id IN
+      (SELECT id FROM public.hcn_caregiver_visit_problems WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_caregiver_visit_problems WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_caregiver_schedule_change_receipts WHERE change_id IN
+      (SELECT id FROM public.hcn_caregiver_schedule_changes WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_caregiver_schedule_changes WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_checkin_review_versions WHERE visit_id IN
+      (SELECT id FROM public.caregiver_visits WHERE organization_id = '${orgId}');
+    DELETE FROM public.hcn_director_visit_actions WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_previsit_acknowledgments WHERE organization_id = '${orgId}';
+    DELETE FROM public.caregiver_visits WHERE organization_id = '${orgId}';
+    DELETE FROM public.tasks WHERE patient_id = '${patientId}';
+    DELETE FROM public.patient_allergies WHERE patient_id = '${patientId}';
+    DELETE FROM public.hcn_patient_provider_associations WHERE organization_id = '${orgId}';
+    DELETE FROM public.hcn_healthcare_providers WHERE organization_id = '${orgId}';
+    DELETE FROM public.staff_patient_assignments WHERE organization_id = '${orgId}';
+    DELETE FROM public.covered_patient_memberships WHERE organization_id = '${orgId}';
+    DELETE FROM public.organization_memberships WHERE organization_id = '${orgId}';
+    DELETE FROM public.organization_licenses WHERE organization_id = '${orgId}';
+    DELETE FROM public.organizations WHERE id = '${orgId}';
+    DELETE FROM public.patients WHERE id = '${patientId}';
   `);
   for (const id of userIds) await authDeleteUser(id);
 }
@@ -150,10 +171,20 @@ test('a caregiver completes the selected visit inside the patient chart and the 
     await expect(page.getByRole('navigation', { name: 'Visit chart shortcuts' }).getByRole('button', { name: 'Medications' })).toBeVisible();
 
     const visit = page.getByRole('region', { name: 'Patient visit' });
-    await visit.getByRole('button', { name: 'Confirm Review & Check In' }).click();
+    await visit.getByRole('button', { name: 'Check In', exact: true }).click();
     await expect(visit.getByText(/^Checked in:/)).toBeVisible();
+    await expect(visit.getByRole('region', { name: 'Upon check-in patient update review' })).toBeVisible();
+    // Update review must occur after server check-in; before that the
+    // caregiver cannot truthfully acknowledge information not displayed.
+    await expect(visit.getByRole('button', { name: 'Check Out', exact: true })).toBeDisabled();
     await page.reload();
     await expect(visit.getByText(/^Checked in:/)).toBeVisible();
+    const review = visit.getByRole('region', { name: 'Upon check-in patient update review' });
+    await expect(review.getByText('Critical patient safety snapshot')).toBeVisible();
+    for (const checkbox of await review.getByRole('group', { name: 'Required update acknowledgments' })
+      .getByRole('checkbox').all()) await checkbox.check();
+    await review.getByRole('button', { name: 'Acknowledge all applicable updates' }).click();
+    await expect(review.getByText('Current patient updates acknowledged')).toBeVisible();
     await visit.getByRole('button', { name: 'Check Out', exact: true }).click();
     const submit = visit.getByRole('button', { name: 'Submit & Check Out' });
     await expect(submit).toBeDisabled();

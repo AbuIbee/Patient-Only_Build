@@ -48,6 +48,19 @@ describe('HCN Director safety permissions — real disposable Supabase',()=>{
         "DELETE FROM hcn_handoff_receipt_targets WHERE organization_id="+oq+";"+
         "DELETE FROM shift_handoff_acknowledgments WHERE handoff_id IN (SELECT id FROM shift_handoffs WHERE organization_id="+oq+");"+
         "DELETE FROM shift_handoffs WHERE organization_id="+oq+";"+
+        // New audit tables intentionally reject orphaned clinical evidence.
+        // Delete only synthetic fixture children; never cascade production audit logs.
+        "DELETE FROM hcn_visit_task_receipt_events WHERE visit_task_id IN (SELECT id FROM hcn_visit_required_tasks WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_visit_task_receipts WHERE visit_task_id IN (SELECT id FROM hcn_visit_required_tasks WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_visit_required_tasks WHERE organization_id="+oq+";"+
+        "DELETE FROM hcn_checkout_exception_events WHERE exception_id IN (SELECT id FROM hcn_checkout_exceptions WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_checkout_exceptions WHERE organization_id="+oq+";"+
+        "DELETE FROM hcn_caregiver_visit_problem_events WHERE problem_id IN (SELECT id FROM hcn_caregiver_visit_problems WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_caregiver_visit_problems WHERE organization_id="+oq+";"+
+        "DELETE FROM hcn_caregiver_schedule_change_receipts WHERE change_id IN (SELECT id FROM hcn_caregiver_schedule_changes WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_caregiver_schedule_changes WHERE organization_id="+oq+";"+
+        "DELETE FROM hcn_checkin_review_versions WHERE visit_id IN (SELECT id FROM caregiver_visits WHERE organization_id="+oq+");"+
+        "DELETE FROM hcn_previsit_acknowledgments WHERE organization_id="+oq+";"+
         "DELETE FROM caregiver_visits WHERE organization_id="+oq+";"+
         "DELETE FROM hcn_required_care_slot_events WHERE slot_id IN (SELECT id FROM hcn_required_care_slots WHERE organization_id="+oq+");"+
         "DELETE FROM hcn_required_care_slots WHERE organization_id="+oq+";"+

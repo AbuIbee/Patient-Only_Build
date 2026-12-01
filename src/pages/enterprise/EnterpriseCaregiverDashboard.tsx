@@ -29,6 +29,8 @@ import { regenerateActivationLink } from '@/services/caregiverRegistrationServic
 import { getMyConversationsResult, createConversation, searchMyConversationsResult, type ConversationSummary } from '@/services/communicationsService';
 import CareConversations, { ConversationThread } from '@/components/communications/CareConversations';
 import CaregiverAssistanceAction from './CaregiverAssistanceAction';
+import CaregiverResponseTracker from './CaregiverResponseTracker';
+import CaregiverTravelReadiness from './CaregiverTravelReadiness';
 import { inviteTherapist } from '@/services/therapistConnectionService';
 import { getHelpActivationHistory } from '@/services/helpActivationService';
 import { requestAccountDeletion, cancelAccountDeletionRequest, getMyAccountDeletionRequestsResult, type AccountDeletionRequest } from '@/services/accountDeletionService';
@@ -160,6 +162,7 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
   const [openPatient, setOpenPatient] = useState<string | null>(() => parseEnterprisePath(basePath).openPatient);
   const [calendarDay, setCalendarDay] = useState(() => new Date());
   const [visitId, setVisitId] = useState<string | null>(() => parseEnterprisePath(basePath).visitId);
+  const [focusedEscalationId,setFocusedEscalationId]=useState<string|null>(null);
   // MMA-ENT-CAREGIVER-MASTER-003 D05 (P1): which record tab to land on
   // when openPatient is set from a destination-specific patient picker
   // (e.g. "Select a patient to record or review Shift Handoffs" should
@@ -379,7 +382,10 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
         </div>
       ) : (
         <div className="space-y-5">
-          {nav === 'dashboard' && <DashboardView patients={patients} orgId={orgId} onNavigate={navigateTo} onOpenVisit={visit => navigateTo('schedule', visit.patientId, 'overview', visit.id)} onPatientRegistered={() => { void load(); }} />}
+          {nav === 'dashboard' && <DashboardView patients={patients} orgId={orgId} onNavigate={navigateTo}
+            onOpenEscalation={(id)=>{setFocusedEscalationId(id);navigateTo('alerts');}}
+            onOpenVisit={visit => navigateTo('schedule', visit.patientId, 'overview', visit.id)}
+            onPatientRegistered={() => { void load(); }} />}
           {nav === 'patients' && (
             <>
               <CaregiverVisitCalendar key={orgId} orgId={orgId} patients={patients} selectedDay={calendarDay} onSelectDay={setCalendarDay}
@@ -404,7 +410,8 @@ export default function EnterpriseCaregiverDashboard({ basePath = '/business', o
             </>
           )}
           {nav === 'handoffs' && <PatientsListView patients={patients} onOpenPatient={(id) => navigateTo('patients', id, 'handoffs')} title="Select a patient to record or review Shift Handoffs" />}
-          {nav === 'alerts' && <><CareEscalationPanel orgId={orgId} role="caregiver" patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/><AlertsView patients={patients} orgId={orgId} onOpenPatient={(id) => navigateTo('patients', id, 'safety')} /></>}
+          {nav === 'alerts' && <><CareEscalationPanel orgId={orgId} role="caregiver" focusedEscalationId={focusedEscalationId}
+            patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/><AlertsView patients={patients} orgId={orgId} onOpenPatient={(id) => navigateTo('patients', id, 'safety')} /></>}
           {nav === 'careTeam' && <><CareTeamView orgId={orgId} patients={patients} /><CaregiverPatientCareTeam key={orgId} orgId={orgId} patients={patients} /><ClinicalCoordinationPanel orgId={orgId} userId={state.currentUser?.id ?? ''} role="caregiver" patients={patients.map(p=>({id:p.patientId,name:p.preferredName||`${p.firstName} ${p.lastName}`}))}/></>}
           {nav === 'documents' && <PatientsListView patients={patients} onOpenPatient={(id) => navigateTo('patients', id)} title="Select a patient to view their Documents" />}
           {nav === 'organization' && <OrganizationView orgId={orgId} orgName={orgName} patients={patients} />}
@@ -494,9 +501,10 @@ interface AttentionItem {
 // Care communications] two-column layout. Every figure below comes
 // from the real queries this component already runs — nothing here is
 // a design-example placeholder value.
-function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegistered }: {
+function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegistered, onOpenEscalation }: {
   patients: StaffPatient[]; orgId: string; onNavigate: (nav: NavItem, patientId?: string, initialTab?: TabKey) => void;
   onOpenVisit: (visit: CaregiverVisit) => void; onPatientRegistered: () => void;
+  onOpenEscalation:(id:string)=>void;
 }) {
   const { state } = useApp();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -506,6 +514,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
   const [recentUpdates, setRecentUpdates] = useState<{ patientName: string; note: string; at: string }[]>([]);
   const [medConcerns, setMedConcerns] = useState<{ patientName: string; medName: string; status: string; at: string }[]>([]);
   const [unacknowledgedHandoffs, setUnacknowledgedHandoffs] = useState(0);
+  const [operationalAttentionCount, setOperationalAttentionCount] = useState(0);
   const [missingVisitNotes, setMissingVisitNotes] = useState(0);
   const [unfinishedCareLists, setUnfinishedCareLists] = useState(0);
   // MMA-CODEX-011 011-10 (H02, P2): the locked requirement names FIVE
@@ -755,7 +764,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
   const todayVisits = visits.filter(v => v.status === 'in_progress' || isToday(v.scheduledStart));
   const nextVisit = selectCurrentOrNextVisit(todayVisits);
   const nextVisitPatient = nextVisit ? patients.find((p) => p.patientId === nextVisit.patientId) : undefined;
-  const needsAttentionCount = incidents.length + helpCount + unacknowledgedHandoffs + missingVisitNotes + unfinishedCareLists;
+  const needsAttentionCount = incidents.length + helpCount + unacknowledgedHandoffs + missingVisitNotes + unfinishedCareLists + operationalAttentionCount;
 
   const now = new Date();
   const hour = now.getHours();
@@ -834,6 +843,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
                 <span className="inline-block mt-1 text-[11px] font-semibold text-gentle-coral bg-gentle-coral/10 px-2 py-0.5 rounded-full">Late — past scheduled start</span>
               )}
               <button type="button" onClick={() => onOpenVisit(nextVisit)} className="text-sm font-semibold text-ent-forest hover:underline mt-2 inline-block">Open patient visit →</button>
+              <CaregiverTravelReadiness orgId={orgId} patientId={nextVisit.patientId} scheduledStart={nextVisit.scheduledStart} />
             </div>
           </div>
         )}
@@ -888,10 +898,10 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
           <Card>
             <div className="flex items-center justify-between">
               <h2 className="hcn-caregiver-panel-title">Needs your attention</h2>
-              {attentionItems.length > 0 && <span className="text-[11px] font-semibold text-ent-bronze bg-ent-amber px-2.5 py-1 rounded-full">{attentionItems.length} item{attentionItems.length === 1 ? '' : 's'}</span>}
+              {needsAttentionCount > 0 && <span className="text-[11px] font-semibold text-ent-bronze bg-ent-amber px-2.5 py-1 rounded-full">{needsAttentionCount} item{needsAttentionCount === 1 ? '' : 's'}</span>}
             </div>
             {!loadingExtra && attentionItems.length === 0 ? (
-              <p className="text-sm text-ent-muted">Nothing needs your attention right now.</p>
+              <p className="text-sm text-ent-muted">No additional existing alerts. Checking operational changes and escalation responses below.</p>
             ) : (
               <ul className="space-y-2.5">
                 {attentionItems.map((item) => {
@@ -923,6 +933,8 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
                 })}
               </ul>
             )}
+            <CaregiverResponseTracker orgId={orgId} onOutstandingCount={setOperationalAttentionCount}
+              onOpenEscalations={onOpenEscalation} />
           </Card>
 
         </div>
