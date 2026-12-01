@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { endCaregiverVisit, getMyVisitsResult, getPatientShiftHandoffsResult, startCaregiverVisit, type CaregiverVisit } from '@/services/enterpriseCaregiverWorkToolsService';
 import CaregiverCheckinReview from './CaregiverCheckinReview';
+import CaregiverVisitProblemAction from './CaregiverVisitProblemAction';
 
 const CHECKOUT_ITEMS = [
   { id: 'medication', label: 'Medication taken', complete: 'Taken' },
@@ -121,6 +122,7 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
               </button>
             </div>
           )}
+          <CaregiverVisitProblemAction visit={visit} />
           {visit.status === 'in_progress' && <CaregiverCheckinReview visitId={visit.id} onVerified={setReviewCurrent} />}
           {visit.actualStart && (
             <div className="flex flex-wrap items-center justify-between gap-2">
