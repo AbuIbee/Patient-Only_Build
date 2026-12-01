@@ -54,6 +54,12 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value OR insufficient_privilege THEN v_deny:=true; END;
   INSERT INTO hcn_ops_results VALUES('cannot acknowledge before check-in but may check in first',
     v_deny AND (public.start_caregiver_visit(v_visit)).status='in_progress');
+  -- Single-transaction SQL fixture: normalize only the fictional check-in
+  -- instant to transaction time so receipt timestamps/capturedAt and the
+  -- checkout trigger's real safety freshness comparison can be exercised.
+  -- Real PostgREST check-in/ack runs in separate transactions and is covered
+  -- by the authenticated integration and Playwright suites.
+  UPDATE public.caregiver_visits SET actual_start=now() WHERE id=v_visit;
   v_deny:=false;
   BEGIN
     PERFORM public.hcn_acknowledge_checkin_review(
