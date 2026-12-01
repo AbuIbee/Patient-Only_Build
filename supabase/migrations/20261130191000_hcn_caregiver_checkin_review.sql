@@ -124,13 +124,14 @@ BEGIN
     RAISE EXCEPTION 'Every applicable update group must be reviewed after check-in' USING ERRCODE='22023';
   END IF;
 
-  -- Check-in update review is also the receiver acknowledgment for only
-  -- the selected handoffs; do not silently acknowledge a handoff not shown.
+  -- Check-in review acknowledges every pending authorized incoming handoff,
+  -- including older unreviewed messages: age must never silently erase care.
+  -- Do not acknowledge any handoff absent from the displayed snapshot.
   IF EXISTS(
     SELECT 1 FROM public.shift_handoffs h
     WHERE h.organization_id=v_visit.organization_id AND h.patient_id=v_visit.patient_id
       AND h.author_id IS DISTINCT FROM auth.uid()
-      AND h.created_at >= v_visit.actual_start-interval '48 hours'
+      
       AND h.created_at <= now()
       AND NOT EXISTS (
         SELECT 1 FROM public.shift_handoff_acknowledgments a
@@ -147,7 +148,7 @@ BEGIN
       WHERE h.id=supplied.handoff_id AND h.organization_id=v_visit.organization_id
         AND h.patient_id=v_visit.patient_id
         AND h.author_id IS DISTINCT FROM auth.uid()
-        AND h.created_at>=v_visit.actual_start-interval '48 hours'
+        
     )
   ) THEN
     RAISE EXCEPTION 'A handoff receipt is not authorized for this checked-in patient'
@@ -249,7 +250,7 @@ BEGIN
   SELECT count(*) INTO v_pending_count FROM public.shift_handoffs h
     WHERE h.organization_id=v.organization_id AND h.patient_id=v.patient_id
     AND h.author_id IS DISTINCT FROM auth.uid()
-    AND h.created_at>=v.actual_start-interval '48 hours' AND h.created_at<=now()
+     AND h.created_at<=now()
     AND NOT EXISTS(SELECT 1 FROM public.shift_handoff_acknowledgments a
       WHERE a.handoff_id=h.id AND a.acknowledged_by=auth.uid());
   IF v_pending_count>100 THEN
@@ -316,7 +317,7 @@ BEGIN
       FROM public.shift_handoffs h
       WHERE h.organization_id=v.organization_id AND h.patient_id=v.patient_id
         AND h.author_id IS DISTINCT FROM auth.uid()
-        AND h.created_at>=v.actual_start-interval '48 hours' AND h.created_at<=now()
+         AND h.created_at<=now()
         AND NOT EXISTS(
           SELECT 1 FROM public.shift_handoff_acknowledgments a
           WHERE a.handoff_id=h.id AND a.acknowledged_by=auth.uid()
