@@ -108,8 +108,8 @@ describe('HCN Caregiver ten-capability implementation — real authorization and
     const [beforeStatus,before]=await rpc('hcn_get_checkin_review',{p_visit_id:visit},tokens.caregiver);
     expect(beforeStatus).toBe(200);expect((before as {current:boolean}).current).toBe(true);
     const previousToken=(before as {reviewToken:string}).reviewToken;
-    sql("INSERT INTO public.patient_allergies(patient_id,allergen,reaction) VALUES("+
-      q(ids.patient)+",'Synthetic shellfish sensitivity','Fictional test concern');");
+    sql("INSERT INTO public.patient_allergies(patient_id,author_id,allergen,reaction) VALUES("+
+      q(ids.patient)+","+q(ids.caregiver)+",'Synthetic shellfish sensitivity','Fictional test concern');");
     const [afterStatus,after]=await rpc('hcn_get_checkin_review',{p_visit_id:visit},tokens.caregiver);
     expect(afterStatus).toBe(200);
     expect((after as {current:boolean}).current).toBe(false);
