@@ -95,6 +95,27 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await expect(workspace.getByRole('button')).toHaveCount(7);
     const overview = page.getByRole('region', { name: 'Clinical Coordination Overview' });
     await expect(overview.getByRole('button')).toHaveCount(6);
+    // CC-03: all six operational metrics must have real numeric values.
+    for (const label of ['Open tasks', 'Overdue tasks', 'Documents to review', 'Clinical approvals', 'Overdue requests', 'Active care coordination plans']) {
+      const counter = overview.getByRole('button').filter({ hasText: label }).locator('span').first();
+      await expect(counter, 'Metric ' + label + ' must load').toHaveText(/^\\d+$/);
+    }
+    // CC-04: every workspace destination must activate a visible panel.
+    const tabs = [
+      ['Provider Directory', '#hcn-clinical-directory'],
+      ['Clinical Requests', '#hcn-clinical-requests'],
+      ['Conversations', '#hcn-clinical-conversations'],
+      ['Review & Approvals', '[aria-label="Document review and clinical approvals"]'],
+      ['Care Plans & Tasks', '#hcn-clinical-plans'],
+      ['Performance', '[aria-label="Provider response performance"]'],
+      ['Event History', '[aria-label="Clinical event history"]'],
+    ] as const;
+    for (const [label, selector] of tabs) {
+      const button = workspace.getByRole('button', { name: label, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator(selector), 'Panel for ' + label).toBeVisible();
+    }
     await page.getByRole('button', { name: /^Provider conversations Read responses/ }).click();
     await expect(page.getByRole('region', { name: 'Provider conversations', exact: true })).toBeVisible();
     await expect(workspace.getByRole('button', { name: 'Conversations', exact: true })).toHaveAttribute('aria-pressed', 'true');
