@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardCheck } from 'lucide-react';
 import {
   acknowledgeScheduleChange, loadCaregiverOperationalSnapshot,
@@ -7,17 +7,22 @@ import {
 
 const format=(date:string|null)=>date?new Date(date).toLocaleString():'Time not recorded';
 
-export default function CaregiverResponseTracker({ orgId, onOpenEscalations }: {
-  orgId:string;onOpenEscalations:()=>void;
+export default function CaregiverResponseTracker({ orgId, onOpenEscalations, onOutstandingCount }: {
+  orgId:string;onOpenEscalations:()=>void;onOutstandingCount?:(count:number)=>void;
 }) {
   const [snapshot,setSnapshot]=useState<CaregiverOperationalSnapshot|null>(null);
   const [error,setError]=useState<string|null>(null);
   const [busy,setBusy]=useState<string|null>(null);
   const [lastUpdated,setLastUpdated]=useState<string|null>(null);
+  const countCallback=useRef(onOutstandingCount);
+  countCallback.current=onOutstandingCount;
   const refresh=useCallback(async()=>{
     const result=await loadCaregiverOperationalSnapshot(orgId);
     if(result.error||!result.data){setError(result.error||'Unable to verify statuses');return;}
     setSnapshot(result.data);setError(null);setLastUpdated(new Date().toISOString());
+    countCallback.current?.(result.data.scheduleChanges.filter(c=>!c.acknowledged).length+
+      result.data.problems.filter(p=>p.status!=='resolved').length+
+      result.data.escalations.filter(e=>e.status!=='resolved').length);
   },[orgId]);
   useEffect(()=>{
     let active=true;
