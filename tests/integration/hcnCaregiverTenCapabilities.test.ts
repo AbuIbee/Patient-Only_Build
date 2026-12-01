@@ -2,7 +2,7 @@
 // Fails closed when target is absent through tests/integration/_runtime.
 import { randomUUID, randomBytes } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { authSignUp, authDeleteUser, login, rpc, sql } from './_runtime';
+import { authSignUp, authDeleteUser, login, rpc, http, sql } from './_runtime';
 
 const org=randomUUID(),secondOrg=randomUUID(),stamp=randomUUID();
 const pw=randomBytes(24).toString('hex');
@@ -229,6 +229,15 @@ describe('HCN Caregiver ten-capability implementation — real authorization and
     invalid((await rpc('hcn_caregiver_report_visit_problem',{
       p_visit:scheduledVisit,p_kind:'running_late',p_reason:'Revoked assignment remains denied',
     },tokens.caregiver))[0]);
+    const changeId=sql('SELECT id FROM public.hcn_caregiver_schedule_changes WHERE visit_id='+q(scheduledVisit)+' LIMIT 1');
+    invalid((await rpc('hcn_caregiver_acknowledge_schedule_change',{
+      p_change:changeId,
+    },tokens.caregiver))[0]);
+    const [changeReadStatus,visible]=await http('GET',
+      '/rest/v1/hcn_caregiver_schedule_changes?id=eq.'+changeId+'&select=id',
+      undefined,tokens.caregiver);
+    expect(changeReadStatus).toBe(200);
+    expect(visible).toEqual([]);
     sql('UPDATE public.staff_patient_assignments SET is_active=true WHERE organization_id='+q(org)+
       ' AND user_id='+q(ids.caregiver)+';'+
       'UPDATE public.organization_licenses SET status='+q('expired')+' WHERE organization_id='+q(org));
