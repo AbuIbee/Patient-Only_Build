@@ -52,7 +52,7 @@ export default function CaregiverCheckinReview({ visitId, onVerified }: {
     if(!complete||saving||!review)return;
     setSaving(true);setError(null);
     try {
-      const result=await acknowledgeCheckinReview(visitId,required);
+      const result=await acknowledgeCheckinReview(visitId,required,review.reviewToken);
       if(result.error){setError(result.error);callback.current(false);return;}
       await load();
     }finally{setSaving(false);}
