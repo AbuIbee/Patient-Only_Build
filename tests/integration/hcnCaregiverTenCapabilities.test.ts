@@ -12,8 +12,12 @@ let visit='',safetyVisit='',scheduledVisit='',task='',assignedTask='',absence=''
 const groups=['patient_updates','care_plan','medications','healthcare_contacts','handoffs'];
 const attestation='I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.';
 async function review(visitId:string,token:string) {
+  const [status,snapshot]=await rpc('hcn_get_checkin_review',{p_visit_id:visitId},token);
+  const version=status===200&&(snapshot as {reviewToken?:string}|null)?.reviewToken
+    || '00000000000000000000000000000000';
   return rpc('hcn_acknowledge_checkin_review',{
     p_visit_id:visitId,p_sections:groups,p_handoff_ids:[],p_attestation:attestation,
+    p_review_token:version,
   },token);
 }
 const invalid=(status:number)=>expect([400,401,403,404,409]).toContain(status);
@@ -103,11 +107,18 @@ describe('HCN Caregiver ten-capability implementation — real authorization and
     expect((await review(visit,tokens.caregiver))[0]).toBe(200);
     const [beforeStatus,before]=await rpc('hcn_get_checkin_review',{p_visit_id:visit},tokens.caregiver);
     expect(beforeStatus).toBe(200);expect((before as {current:boolean}).current).toBe(true);
+    const previousToken=(before as {reviewToken:string}).reviewToken;
     sql("INSERT INTO public.patient_allergies(patient_id,allergen,reaction) VALUES("+
       q(ids.patient)+",'Synthetic shellfish sensitivity','Fictional test concern');");
     const [afterStatus,after]=await rpc('hcn_get_checkin_review',{p_visit_id:visit},tokens.caregiver);
     expect(afterStatus).toBe(200);
     expect((after as {current:boolean}).current).toBe(false);
+    const [staleAck]=await rpc('hcn_acknowledge_checkin_review',{
+      p_visit_id:visit,p_sections:groups,p_handoff_ids:[],
+      p_attestation:attestation,p_review_token:previousToken,
+    },tokens.caregiver);
+    invalid(staleAck);
+    expect(count('hcn_checkin_review_versions','visit_id='+q(visit))).toBe('1');
     const departure=sql('SELECT actual_start::text FROM public.caregiver_visits WHERE id='+q(visit));
     invalid((await rpc('end_caregiver_visit',{
       p_visit_id:visit,p_visit_notes:'Attempt against newly changed safety record',
