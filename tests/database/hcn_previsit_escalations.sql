@@ -91,7 +91,7 @@ BEGIN
 
   UPDATE public.staff_patient_assignments SET is_active=true
     WHERE organization_id=v_org AND patient_id=v_patient AND user_id=v_carer;
-  PERFORM public.end_caregiver_visit(v_visit,'Fictional care completed after post-checkin review',now(),
+  PERFORM public.end_caregiver_visit(v_visit,'Fictional care completed after post-checkin review',clock_timestamp(),
     '{"medication":"not_applicable","bloodPressure":"not_applicable","meal":"not_applicable"}'::jsonb);
 
   INSERT INTO public.caregiver_visits(
