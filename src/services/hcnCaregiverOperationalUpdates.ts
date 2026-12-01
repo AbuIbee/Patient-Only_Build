@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+const db = supabase as unknown as SupabaseClient;
 import { getCareEscalations, type CareEscalation } from './hcnCareOperationsService';
 
 export type CaregiverVisitProblem = {
@@ -31,14 +33,14 @@ async function verifiedUser():Promise<Result<string>> {
 export async function submitVisitProblem(visitId:string,kind:CaregiverVisitProblem['kind'],
   reason:string):Promise<Result<string>> {
   if(reason.trim().length<10)return {data:null,error:'Provide at least 10 characters describing the problem.'};
-  const {data,error}=await supabase.rpc('hcn_caregiver_report_visit_problem',{
+  const {data,error}=await db.rpc('hcn_caregiver_report_visit_problem',{
     p_visit:visitId,p_kind:kind,p_reason:reason.trim(),
   });
   return {data:error?null:data as string,error:error?.message??null};
 }
 
 export async function acknowledgeScheduleChange(changeId:string):Promise<Result<boolean>> {
-  const {data,error}=await supabase.rpc('hcn_caregiver_acknowledge_schedule_change',{p_change:changeId});
+  const {data,error}=await db.rpc('hcn_caregiver_acknowledge_schedule_change',{p_change:changeId});
   return {data:error?null:data===true,error:error?.message??null};
 }
 
@@ -48,11 +50,11 @@ export async function loadCaregiverOperationalSnapshot(
   const user=await verifiedUser();
   if(!user.data)return {data:null,error:user.error};
   const [problems,changes,escalations]=await Promise.all([
-    supabase.from('hcn_caregiver_visit_problems')
+    db.from('hcn_caregiver_visit_problems')
       .select('id,organization_id,patient_id,visit_id,caregiver_id,kind,reason,status,created_at,acknowledged_at,resolved_at,resolution_note')
       .eq('organization_id',orgId).eq('caregiver_id',user.data)
       .order('created_at',{ascending:false}).limit(50),
-    supabase.from('hcn_caregiver_schedule_changes')
+    db.from('hcn_caregiver_schedule_changes')
       .select('id,visit_id,patient_id,organization_id,previous_caregiver_id,next_caregiver_id,previous_start,previous_end,next_start,next_end,previous_status,next_status,changed_at')
       .eq('organization_id',orgId)
       .or('previous_caregiver_id.eq.'+user.data+',next_caregiver_id.eq.'+user.data)
@@ -67,7 +69,7 @@ export async function loadCaregiverOperationalSnapshot(
   const ids=changes.data.map(c=>c.id);
   let acknowledged=new Set<string>();
   if(ids.length){
-    const {data:receipts,error:receiptsError}=await supabase.from('hcn_caregiver_schedule_change_receipts')
+    const {data:receipts,error:receiptsError}=await db.from('hcn_caregiver_schedule_change_receipts')
       .select('change_id').eq('user_id',user.data).in('change_id',ids);
     if(receiptsError||receipts===null)
       return {data:null,error:receiptsError?.message||'Schedule acknowledgments could not be confirmed'};
@@ -85,7 +87,7 @@ export type CaregiverTravelDestination = {
 };
 export async function getVisitTravelDestination(orgId:string,patientId:string)
   :Promise<Result<CaregiverTravelDestination>> {
-  const {data,error}=await supabase.from('hcn_patient_information')
+  const {data,error}=await db.from('hcn_patient_information')
     .select('street_address,apartment_unit,city,state,postal_code')
     .eq('organization_id',orgId).eq('patient_id',patientId)
     .order('updated_at',{ascending:false}).limit(1).maybeSingle();
