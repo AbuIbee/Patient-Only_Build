@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LockKeyhole, WifiOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useApp } from '@/store/useApp';
 import {
   hasProtectedCheckoutDraft, saveProtectedCheckoutDraft, restoreProtectedCheckoutDraft,
   deleteProtectedCheckoutDraft, type CheckoutDraftContent,
 } from '@/services/hcnProtectedCheckoutDraft';
 
 export default function CaregiverOfflineCheckoutDraft({
-  orgId,patientId,visitId,notes,departure,outcomes,onRestored,
+  orgId,patientId,visitId,assignedCaregiverId,notes,departure,outcomes,onRestored,
 }:{
-  orgId:string;patientId:string;visitId:string;
+  orgId:string;patientId:string;visitId:string;assignedCaregiverId:string;
   notes:string;departure:string;outcomes:Record<string,string>;
   onRestored:(draft:CheckoutDraftContent)=>void;
 }) {
+  const {state}=useApp();
+  const cachedUserId=state.currentUser?.id??null;
   const [online,setOnline]=useState(()=>navigator.onLine);
   const [password,setPassword]=useState('');
   const [encryptedSavedAt,setEncryptedSavedAt]=useState<string|null>(null);
@@ -20,10 +23,19 @@ export default function CaregiverOfflineCheckoutDraft({
   const [message,setMessage]=useState<string|null>(null);
   const [error,setError]=useState<string|null>(null);
   const user=useCallback(async()=>{
-    const {data,error:authError}=await supabase.auth.getUser();
-    if(authError||!data.user)throw new Error('Could not verify caregiver identity');
-    return data.user.id;
-  },[]);
+    // Local encryption/restoration may operate offline using the user ID
+    // already established by the authenticated workspace. It never sends
+    // PHI or grants database access. A server action still re-verifies the
+    // live user, assignment and license when connection resumes.
+    if(!cachedUserId||cachedUserId!==assignedCaregiverId)
+      throw new Error('The active caregiver identity does not match this visit. Local draft access denied.');
+    if(navigator.onLine){
+      const {data,error:authError}=await supabase.auth.getUser();
+      if(authError||!data.user||data.user.id!==cachedUserId)
+        throw new Error('Could not verify caregiver identity against the server');
+    }
+    return cachedUserId;
+  },[cachedUserId,assignedCaregiverId]);
   useEffect(()=>{
     const on=()=>setOnline(true),off=()=>setOnline(false);
     window.addEventListener('online',on);
@@ -97,6 +109,8 @@ export default function CaregiverOfflineCheckoutDraft({
     <p className="text-xs text-ent-muted">
       Optional device-only AES-GCM encrypted storage. Use a unique, strong passphrase of at least 12 characters.
       The passphrase is never stored or sent. If you lose it, the draft cannot be restored.
+      Offline encryption uses only the previously authenticated caregiver's local identity;
+      server access is verified again on reconnection.
       Avoid shared devices unless your office permits their use. Drafts expire after seven days.
     </p>
     <label className="block text-xs font-semibold">
