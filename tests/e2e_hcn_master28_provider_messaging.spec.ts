@@ -8,6 +8,9 @@ const READY=Boolean(FRONTEND && process.env.MMA_TEST_DB_CONTAINER && process.env
 const PW='HcnMaster28Browser!';
 const q=(s:string)=> "'" + s.replace(/'/g,"''") + "'";
 
+// Mandatory security acceptance must pass on its first attempt; no CI retries.
+test.describe.configure({ retries: 0 });
+
 test('two Provider identities claim independently, exchange private messages, and retain separate access',async({browser})=>{
   test.skip(!READY,'Requires isolated frontend and disposable Supabase');
   // Two authenticated browsers + provider approval + multiple exchanges and
@@ -78,8 +81,13 @@ test('two Provider identities claim independently, exchange private messages, an
     },directorToken);
     expect(assocCode).toBe(200);
     await directorPage.getByRole('button',{name:'Refresh',exact:true}).first().click();
+    // Clinical Coordination now starts on Provider Directory; activate Conversations before selecting its controls.
+    const workspace = directorPage.getByRole('navigation',{name:'Clinical Coordination workspace'});
+    await workspace.getByRole('button',{name:'Conversations',exact:true}).click();
+    await expect(workspace.getByRole('button',{name:'Conversations',exact:true})).toHaveAttribute('aria-pressed','true');
 
-    const panel=directorPage.getByRole('region',{name:'Provider conversations'});
+    const panel=directorPage.getByRole('region',{name:'Provider conversations',exact:true});
+    await expect(panel).toBeVisible();
     await panel.getByRole('combobox',{name:'Conversation patient'}).selectOption(patient);
     await panel.getByRole('combobox',{name:'Conversation provider'}).selectOption(provider);
     await panel.getByRole('button',{name:'Open conversation'}).click();
@@ -165,6 +173,9 @@ test('two Provider identities claim independently, exchange private messages, an
     await expect(secondProviderPage.getByText('No authorized clinical conversations yet.')).toBeVisible();
 
     await directorPage.getByRole('button', { name: 'Refresh', exact: true }).first().click();
+    // Approvals belong to Provider Directory, which is hidden while Conversations is active.
+    await workspace.getByRole('button',{name:'Provider Directory',exact:true}).click();
+    await expect(workspace.getByRole('button',{name:'Provider Directory',exact:true})).toHaveAttribute('aria-pressed','true');
     const secondDirectoryEntry = directorPage.getByRole('listitem').filter({ hasText: secondProviderName });
     directorPage.once('dialog', dialog => dialog.accept('Second fictional provider independently verified'));
     await secondDirectoryEntry.getByRole('button', { name: 'Verify & approve account' }).click();
@@ -175,6 +186,9 @@ test('two Provider identities claim independently, exchange private messages, an
     expect(secondAssociationStatus).toBe(200);
     await directorPage.getByRole('button', { name: 'Refresh', exact: true }).first().click();
     await expect(secondDirectoryEntry.getByLabel('Associated patients for '+secondProviderName)).toContainText('Browser Test Patient');
+    // Return to Conversations for the second provider's independently authorized thread.
+    await workspace.getByRole('button',{name:'Conversations',exact:true}).click();
+    await expect(panel).toBeVisible();
     await panel.getByRole('combobox', { name: 'Conversation patient' }).selectOption(patient);
     await panel.getByRole('combobox', { name: 'Conversation provider' }).selectOption(secondProvider.id);
     await panel.getByRole('button', { name: 'Open conversation' }).click();
