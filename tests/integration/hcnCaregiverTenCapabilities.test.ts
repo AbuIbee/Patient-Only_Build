@@ -185,6 +185,13 @@ describe('HCN Caregiver ten-capability implementation — real authorization and
     safetyVisit=sql("INSERT INTO public.caregiver_visits(organization_id,patient_id,caregiver_id,scheduled_start,scheduled_end)"+
       "VALUES("+q(org)+","+q(ids.patient)+","+q(ids.caregiver)+",now(),now()+interval '1 hour') RETURNING id;");
     expect((await rpc('start_caregiver_visit',{p_visit_id:safetyVisit},tokens.caregiver))[0]).toBe(200);
+    // A regular authenticated caregiver must not forge a provisional
+    // emergency bypass token via the ordinary exception-request RPC.
+    invalid((await rpc('hcn_request_checkout_exception',{
+      p_visit:safetyVisit,p_kind:'urgent_safety',
+      p_reason:'Fictional urgent exception attempted without completing departure',
+    },tokens.caregiver))[0]);
+    expect(count('hcn_checkout_exceptions','visit_id='+q(safetyVisit))).toBe('0');
     invalid((await rpc('hcn_caregiver_emergency_checkout',{
       p_visit:safetyVisit,p_reason:'Outsider should not be allowed to close this active visit',
     },tokens.outsider))[0]);
