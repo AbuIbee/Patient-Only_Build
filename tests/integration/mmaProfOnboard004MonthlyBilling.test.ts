@@ -44,33 +44,68 @@ function seedExecutedAgreementFixtures(quoteId: string): void {
 }
 
 describe('MMA-PROF-ONBOARD-004 monthly billing component (migration 164)', () => {
-  it('computes the first-of-month anchor, DST-aware, in a disclosed timezone -- next month when there is enough Stripe trial_end lead time, otherwise the month after next (owner-approved rollover correction, 2026-10-31)', async () => {
-    const [status, rows] = (await rpc('compute_next_month_billing_anchor', { p_timezone: 'America/Chicago' }, tok.bilal)) as [number, { anchor_date: string; anchor_unix: number; rolled_over_to_month_after_next: boolean }[]];
+  it('computes a safe live first-of-month anchor in the disclosed billing timezone', async () => {
+    // Record time before calling the live-clock RPC. The returned anchor must
+    // satisfy the Stripe lead-time floor independently of runner timezone.
+    const before = Math.floor(Date.now() / 1000);
+    const [status, rows] = (await rpc('compute_next_month_billing_anchor', {
+      p_timezone: 'America/Chicago',
+    }, tok.bilal)) as [number, { anchor_date: string; anchor_unix: number; rolled_over_to_month_after_next: boolean }[]];
     expect(status).toBe(200);
-    const anchor = rows[0];
-    expect(anchor.anchor_date.endsWith('-01')).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].anchor_date).toMatch(/^\\d{4}-\\d{2}-01$/);
+    expect(rows[0].anchor_unix).toBeGreaterThanOrEqual(before + 48 * 60 * 60 + 5 * 60);
+  });
 
-    // Always at least Stripe's minimum trial_end lead time (48h + the
-    // same safety margin the function itself uses) out from now --
-    // this is the one invariant that holds regardless of what day the
-    // suite happens to run on, without duplicating the rollover
-    // threshold's exact arithmetic here.
-    const minLeadSeconds = 48 * 60 * 60 + 5 * 60;
-    expect(anchor.anchor_unix).toBeGreaterThanOrEqual(Math.floor(Date.now() / 1000) + minLeadSeconds);
-
-    // The anchor is either "next calendar month" or, when that was too
-    // close, "the month after next" -- never anything else.
-    const now = new Date();
-    const nextMonth = now.getUTCMonth() === 11 ? 1 : now.getUTCMonth() + 2;
-    const nextMonthYear = now.getUTCMonth() === 11 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
-    const monthAfterNext = nextMonth === 12 ? 1 : nextMonth + 1;
-    const monthAfterNextYear = nextMonth === 12 ? nextMonthYear + 1 : nextMonthYear;
-    const [year, month] = anchor.anchor_date.split('-').map(Number);
-
-    const isNextMonth = month === nextMonth && year === nextMonthYear;
-    const isMonthAfterNext = month === monthAfterNext && year === monthAfterNextYear;
-    expect(isNextMonth || isMonthAfterNext, `anchor_date ${anchor.anchor_date} was neither next month (${nextMonthYear}-${nextMonth}) nor the month after (${monthAfterNextYear}-${monthAfterNext})`).toBe(true);
-    expect(anchor.rolled_over_to_month_after_next).toBe(isMonthAfterNext);
+  it('computes next-month, rollover, and DST anchors using fixed instants, never the CI runner UTC month', async () => {
+    // compute_next_month_billing_anchor explicitly supports a reference instant.
+    // These scenarios catch the previous failure: after UTC midnight on Dec 1,
+    // America/Chicago is still in November, so UTC-based month math is wrong.
+    const cases = [
+      {
+        label: 'sufficient lead time in November',
+        instant: '2026-11-20T12:00:00Z',
+        date: '2026-12-01',
+        utcAnchor: '2026-12-01T06:00:00Z',
+        rolled: false,
+      },
+      {
+        label: 'UTC crossed into December while Chicago remains in November',
+        instant: '2026-12-01T02:59:00Z',
+        date: '2027-01-01',
+        utcAnchor: '2027-01-01T06:00:00Z',
+        rolled: true,
+      },
+      {
+        label: 'standard-time midnight before spring DST transition',
+        instant: '2026-02-20T12:00:00Z',
+        date: '2026-03-01',
+        utcAnchor: '2026-03-01T06:00:00Z',
+        rolled: false,
+      },
+      {
+        label: 'daylight-time midnight after spring DST transition',
+        instant: '2026-03-20T12:00:00Z',
+        date: '2026-04-01',
+        utcAnchor: '2026-04-01T05:00:00Z',
+        rolled: false,
+      },
+    ] as const;
+    for (const scenario of cases) {
+      const [status, rows] = (await rpc('compute_next_month_billing_anchor', {
+        p_timezone: 'America/Chicago',
+        p_reference_instant: scenario.instant,
+      }, tok.bilal)) as [number, { anchor_date: string; anchor_unix: number; rolled_over_to_month_after_next: boolean }[]];
+      expect(status, scenario.label + ': ' + JSON.stringify(rows)).toBe(200);
+      expect(rows).toHaveLength(1);
+      const anchor = rows[0];
+      expect(anchor.anchor_date, scenario.label).toBe(scenario.date);
+      expect(anchor.rolled_over_to_month_after_next, scenario.label).toBe(scenario.rolled);
+      expect(anchor.anchor_unix, scenario.label).toBe(Date.parse(scenario.utcAnchor) / 1000);
+      expect(anchor.anchor_unix, scenario.label).toBeGreaterThanOrEqual(
+        Date.parse(scenario.instant) / 1000 + 48 * 60 * 60 + 5 * 60
+      );
+    }
   });
 
   it('rejects an invalid timezone rather than silently defaulting to UTC', async () => {
