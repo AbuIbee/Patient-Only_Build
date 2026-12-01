@@ -17,7 +17,7 @@ async function list(table:string,token:string) {
   return body as Array<Record<string,unknown>>;
 }
 
-describe.sequential('HCN Director safety permissions — real disposable Supabase',()=>{
+describe('HCN Director safety permissions — real disposable Supabase',()=>{
   beforeAll(async()=>{
     for(const role of ['director','caregiver','outgoing','outsider','patient']){
       const email='safety-'+role+'-'+stamp+'@example.invalid';
