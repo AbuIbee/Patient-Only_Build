@@ -97,7 +97,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid visit issue state or missing resolution note' USING ERRCODE='22023';
   END IF;
   INSERT INTO public.hcn_caregiver_visit_problem_events(problem_id,event_type,actor_id,detail)
-  VALUES(v.id,p_action,auth.uid(),NULLIF(v_note,''));
+  VALUES(v.id,CASE WHEN p_action='acknowledge' THEN 'acknowledged' ELSE 'resolved' END,auth.uid(),NULLIF(v_note,''));
   RETURN p_action;
 END;
 $fn$;
