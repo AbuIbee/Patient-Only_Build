@@ -105,10 +105,12 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
       const result = await endCaregiverVisit(visit.id, notes.trim(), departureDate.toISOString(), checklist);
       if (!result.visit) { setError(result.error ?? 'Could not check out.'); return; }
       setVisit(result.visit);
-      const authenticated = await supabase.auth.getUser();
-      if (OFFLINE_DRAFTS_ENABLED && authenticated.data.user) {
-        const cleared = await deleteProtectedCheckoutDraft(authenticated.data.user.id,visit.id);
-        if (cleared.error) setError('Checkout recorded on server; local encrypted draft deletion needs attention: '+cleared.error);
+      if (OFFLINE_DRAFTS_ENABLED) {
+        const authenticated = await supabase.auth.getUser();
+        if (authenticated.data.user) {
+          const cleared = await deleteProtectedCheckoutDraft(authenticated.data.user.id,visit.id);
+          if (cleared.error) setError('Checkout recorded on server; local encrypted draft deletion needs attention: '+cleared.error);
+        }
       }
       setCheckoutOpen(false);
       setNotes('');
