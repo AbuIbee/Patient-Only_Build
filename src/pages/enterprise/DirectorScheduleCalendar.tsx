@@ -4,6 +4,7 @@ import {toast} from 'sonner';
 import {getOrgStaffPatientAssignmentsResult,type OrgCoveredPatient,type OrgMembershipRow,type StaffPatientAssignment} from '@/services/organizationService';
 import {getOrgVisitsWindow,scheduleAssignedCaregiverVisit,type OrgVisit} from '@/services/organizationDirectorOpsService';
 import { cancelRequiredCareSlot, cancelScheduledVisit, createRequiredCareSlot, recordDirectorVisitAction } from '@/services/hcnDirectorSafetyService';
+import DirectorVisitTaskAssignment from './DirectorVisitTaskAssignment';
 
 type CalendarMode='month'|'week'|'day';
 type RepeatMode='once'|'daily'|'weekly';
@@ -218,6 +219,7 @@ export default function DirectorScheduleCalendar({orgId,patients,members,onChang
         <p className="text-sm text-ent-text">Scheduled {focusedVisit.scheduledStart ? new Date(focusedVisit.scheduledStart).toLocaleString() : 'unknown'}
           {' – '}{focusedVisit.scheduledEnd ? new Date(focusedVisit.scheduledEnd).toLocaleString() : 'unknown'}</p>
       </div>}
+      {focusedVisit && <DirectorVisitTaskAssignment orgId={orgId} patientId={focusedVisit.patientId} visitId={focusedVisit.id} />}
       {conflictingVisit && <p className="rounded-lg border border-ent-rust bg-white p-3 text-sm font-semibold text-ent-rust">
         Conflicts with {conflictingVisit.caregiverName} · {conflictingVisit.patientName} ·
         {conflictingVisit.scheduledStart ? new Date(conflictingVisit.scheduledStart).toLocaleString() : 'time unavailable'}
