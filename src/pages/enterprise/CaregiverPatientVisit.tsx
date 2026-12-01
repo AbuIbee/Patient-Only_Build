@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { endCaregiverVisit, getMyVisitsResult, getPatientShiftHandoffsResult, startCaregiverVisit, type CaregiverVisit } from '@/services/enterpriseCaregiverWorkToolsService';
-import { acknowledgePrevisit, PREVISIT_SECTIONS } from '@/services/hcnCareOperationsService';
+import CaregiverCheckinReview from './CaregiverCheckinReview';
 
 const CHECKOUT_ITEMS = [
   { id: 'medication', label: 'Medication taken', complete: 'Taken' },
@@ -28,6 +28,7 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
   const [error, setError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [reviewCurrent, setReviewCurrent] = useState(false);
   const [notes, setNotes] = useState('');
   const [departure, setDeparture] = useState('');
   const [outcomes, setOutcomes] = useState<CheckoutOutcomes>({});
@@ -52,11 +53,10 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
     setPending(true);
     setError(null);
     try {
-      const receipt = await acknowledgePrevisit(visit.id, PREVISIT_SECTIONS.map(section => section.id));
-      if (receipt.error) { setError(receipt.error); return; }
       const result = await startCaregiverVisit(visit.id);
       if (!result.visit) { setError(result.error ?? 'Could not check in.'); return; }
       setVisit(result.visit);
+      setReviewCurrent(false);
     } catch {
       setError('Could not confirm check-in. Reopen the visit to check its status.');
     } finally {
@@ -68,7 +68,7 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
     ? new Date(Date.parse(visit.scheduledStart) - CHECK_IN_EARLY_MINUTES * 60_000)
     : null;
   const departureDate = new Date(departure);
-  const canSubmit = Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
+  const canSubmit = reviewCurrent && Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
     && CHECKOUT_ITEMS.every(item => outcomes[item.id]);
   const checkOut = async () => {
     if (!visit || visit.status !== 'in_progress' || !canSubmit || pending) return;
@@ -114,21 +114,23 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
           </p>
           {visit.status === 'scheduled' && (
             <div className="space-y-2">
-              <p className="text-sm text-ent-text">Before checking in, review the patient’s recent updates, care plan, medications, contacts and handoff in this chart.</p>
+              <p className="text-sm text-ent-text">Check in first. Patient instructions, safety precautions, medication updates and incoming handoffs will be highlighted immediately afterward and must be acknowledged.</p>
               {checkInOpens && <p className="text-sm text-ent-muted">Check-in opens {checkInOpens.toLocaleString()}.</p>}
               <button type="button" className={actionClass} disabled={pending} onClick={() => { void checkIn(); }}>
-                {pending ? 'Checking in…' : 'Confirm Review & Check In'}
+                {pending ? 'Checking in…' : 'Check In'}
               </button>
             </div>
           )}
+          {visit.status === 'in_progress' && <CaregiverCheckinReview visitId={visit.id} onVerified={setReviewCurrent} />}
           {visit.actualStart && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p role="status" className="text-sm font-semibold text-ent-forest">Checked in: {new Date(visit.actualStart).toLocaleString()}</p>
               {visit.status === 'in_progress' && !checkoutOpen && (
-                <button type="button" className={actionClass} onClick={() => setCheckoutOpen(true)}>Check Out</button>
+                <button type="button" className={actionClass} disabled={!reviewCurrent} onClick={() => setCheckoutOpen(true)}>Check Out</button>
               )}
             </div>
           )}
+          {visit.status === 'in_progress' && !reviewCurrent && <p role="alert" className="text-xs text-ent-rust">A current post-check-in update acknowledgment is required before ordinary checkout.</p>}
           {visit.status === 'in_progress' && checkoutOpen && (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void checkOut(); }}>
               <label className="block space-y-1 text-sm font-semibold text-ent-ink">
