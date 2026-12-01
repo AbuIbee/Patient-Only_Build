@@ -141,10 +141,10 @@ BEGIN
     RAISE EXCEPTION 'Review and select all pending patient handoffs' USING ERRCODE='22023';
   END IF;
   IF EXISTS(
-    SELECT 1 FROM unnest(COALESCE(p_handoff_ids,ARRAY[]::uuid[])) id
+    SELECT 1 FROM unnest(COALESCE(p_handoff_ids,ARRAY[]::uuid[])) AS supplied(handoff_id)
     WHERE NOT EXISTS(
       SELECT 1 FROM public.shift_handoffs h
-      WHERE h.id=id AND h.organization_id=v_visit.organization_id
+      WHERE h.id=supplied.handoff_id AND h.organization_id=v_visit.organization_id
         AND h.patient_id=v_visit.patient_id
         AND h.author_id IS DISTINCT FROM auth.uid()
         AND h.created_at>=v_visit.actual_start-interval '48 hours'
@@ -154,7 +154,8 @@ BEGIN
       USING ERRCODE='42501';
   END IF;
   INSERT INTO public.shift_handoff_acknowledgments(handoff_id,acknowledged_by)
-  SELECT DISTINCT id,auth.uid() FROM unnest(COALESCE(p_handoff_ids,ARRAY[]::uuid[])) id
+  SELECT DISTINCT supplied.handoff_id,auth.uid()
+  FROM unnest(COALESCE(p_handoff_ids,ARRAY[]::uuid[])) AS supplied(handoff_id)
   WHERE true ON CONFLICT(handoff_id,acknowledged_by) DO NOTHING;
   SELECT max(created_at) INTO v_handoff FROM public.shift_handoffs
     WHERE organization_id=v_visit.organization_id AND patient_id=v_visit.patient_id;
