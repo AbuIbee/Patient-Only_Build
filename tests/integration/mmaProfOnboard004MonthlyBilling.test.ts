@@ -53,7 +53,7 @@ describe('MMA-PROF-ONBOARD-004 monthly billing component (migration 164)', () =>
     }, tok.bilal)) as [number, { anchor_date: string; anchor_unix: number; rolled_over_to_month_after_next: boolean }[]];
     expect(status).toBe(200);
     expect(rows).toHaveLength(1);
-    expect(rows[0].anchor_date).toMatch(/^\\d{4}-\\d{2}-01$/);
+    expect(rows[0].anchor_date).toMatch(/^[0-9]{4}-[0-9]{2}-01$/);
     expect(rows[0].anchor_unix).toBeGreaterThanOrEqual(before + 48 * 60 * 60 + 5 * 60);
   });
 
