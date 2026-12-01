@@ -112,18 +112,17 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       p_org_id: org, p_patient_id: patient.id, p_caregiver_id: caregiver.id,
       p_scheduled_start: new Date(now).toISOString(), p_scheduled_end: new Date(now + 5 * 60_000).toISOString(),
     });
-    const [beforeReview] = await rpc('start_caregiver_visit', { p_visit_id: visit.id }, caregiver.token);
-    expect(beforeReview).toBeGreaterThanOrEqual(400);
+    const [beforeCheckinAck] = await rpc('hcn_acknowledge_checkin_review', {
+      p_visit_id: visit.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    }, caregiver.token);
+    expect(beforeCheckinAck).toBeGreaterThanOrEqual(400);
     const parallelVisit = await invoke<{ id: string }>(director, 'hcn_director_schedule_assigned_visit', {
       p_org_id: org, p_patient_id: patient.id, p_caregiver_id: caregiver.id,
       p_scheduled_start: new Date(now + 5 * 60_000).toISOString(), p_scheduled_end: new Date(now + 65 * 60_000).toISOString(),
     });
-    for (const candidate of [visit, parallelVisit]) {
-      await invoke(caregiver, 'hcn_acknowledge_previsit', {
-        p_visit_id: candidate.id, p_sections: ['patient_updates', 'care_plan', 'medications', 'healthcare_contacts', 'handoffs'],
-        p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
-      });
-    }
     const outcomes = await Promise.all([visit, parallelVisit].map(candidate =>
       rpc('start_caregiver_visit', { p_visit_id: candidate.id }, caregiver.token)));
     const winningIndex = outcomes.findIndex(([status]) => status === 200);
@@ -133,6 +132,13 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
     expect(blocked).toMatchObject({ message: 'You are already checked in with Synthetic Roleplay. Check out from Synthetic Roleplay first.' });
     const checkedIn = outcomes[winningIndex][1] as { status: string; actual_start: string; id: string };
     expect(checkedIn.status).toBe('in_progress');
+    const receipt = await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
+      p_visit_id: checkedIn.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    });
+    expect(receipt).toBeTruthy();
     const departure = checkedIn.actual_start;
     const visitNote = 'Fictional caregiver: visit completed and the patient update was reviewed. ' + run;
     await invoke(caregiver, 'end_caregiver_visit', {
@@ -153,6 +159,12 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       caregiver, 'start_caregiver_visit', { p_visit_id: nextVisit.id },
     );
     expect(nextCheckin.status).toBe('in_progress');
+    await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
+      p_visit_id: nextVisit.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    });
     await invoke(caregiver, 'end_caregiver_visit', {
       p_visit_id: nextVisit.id, p_visit_notes: 'Fictional next visit finished.', p_actual_end: nextCheckin.actual_start,
       p_checklist: { medication: 'not_applicable', bloodPressure: 'not_applicable', meal: 'not_applicable' },
