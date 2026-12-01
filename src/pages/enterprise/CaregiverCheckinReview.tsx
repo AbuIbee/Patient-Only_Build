@@ -10,7 +10,7 @@ const SECTIONS = [
   { id:'handoffs', label:'Incoming shift handoffs and pending tasks' },
 ] as const;
 
-const display = (v:string|null|undefined) => v?.trim() || 'Not recorded';
+const display = (v:string|null|undefined,fallback='Not recorded') => v?.trim() || fallback;
 const box = 'rounded-lg border border-ent-line bg-white p-3 space-y-1';
 
 export default function CaregiverCheckinReview({ visitId, onVerified }: {
