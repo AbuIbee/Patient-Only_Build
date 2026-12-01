@@ -106,9 +106,17 @@ describe('HCN caregiver ten operational capabilities — engineering release inv
   });
   it('all updates retain existing Caregiver and Director homepage structure',()=>{
     const caregiver=source(root+'EnterpriseCaregiverDashboard.tsx');
-    expect(caregiver.indexOf('What do you need to do next?')).toBeLessThan(caregiver.indexOf('Current or next visit'));
-    expect(caregiver.indexOf('Current or next visit')).toBeLessThan(caregiver.indexOf('Needs your attention'));
-    expect(caregiver.indexOf('Needs your attention')).toBeLessThan(caregiver.indexOf('Care communications'));
+    // Only compare rendered panel headings. Free-form comments mention these
+    // labels before the actual JSX and must not influence the layout test.
+    const headers=[
+      '<h2 className="font-bold text-ent-ink">What do you need to do next?</h2>',
+      '<h2 className="hcn-caregiver-panel-title">Current or next visit</h2>',
+      '<h2 className="hcn-caregiver-panel-title">Needs your attention</h2>',
+      '<h2 className="hcn-caregiver-panel-title">Care communications</h2>',
+    ];
+    const positions=headers.map(header=>caregiver.indexOf(header));
+    expect(positions.every(position=>position>=0)).toBe(true);
+    for(let i=1;i<positions.length;i++)expect(positions[i-1]).toBeLessThan(positions[i]);
     const director=source(root+'OrganizationDirectorDashboard.tsx');
     expect(director.indexOf('Needs Your Attention')).toBeLessThan(director.indexOf('Recent Staff Activity'));
   });
