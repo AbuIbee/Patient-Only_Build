@@ -22,7 +22,7 @@ describe('HCN caregiver ten operational capabilities — engineering release inv
     expect(visit).toContain("await startCaregiverVisit(visit.id)");
     expect(visit).not.toContain("await acknowledgePrevisit(visit.id");
     expect(visit).toContain("visit.status === 'in_progress' && <CaregiverCheckinReview");
-    expect(visit).toContain("name={actionClass}"); // verifies existing check-in/action buttons remain present
+    expect(visit).toContain("className={actionClass}"); // preserves existing check-in/action buttons
     const sql=migration('20261130191000_hcn_caregiver_checkin_review.sql');
     expect(sql).toContain("v_visit.status<>'in_progress'");
     expect(sql).toContain('hcn_acknowledge_checkin_review');
