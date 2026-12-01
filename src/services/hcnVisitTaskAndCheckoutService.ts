@@ -8,7 +8,8 @@ export type VisitRequiredTask = {
 };
 export type PatientTaskOption = { task_id:string;title:string;description:string|null };
 export type CheckoutException = {
-  id:string;visit_id:string;kind:'urgent_safety'|'operational';
+  id:string;visit_id:string;organization_id:string;patient_id:string;caregiver_id:string;
+  kind:'urgent_safety'|'operational';
   status:'provisional'|'pending'|'approved'|'rejected';
   reason:string;requested_at:string;review_note:string|null;
 };
@@ -59,7 +60,7 @@ export async function emergencyCheckout(visitId:string,reason:string):Promise<Re
 export async function getCheckoutExceptions(orgId:string,patientId?:string)
   :Promise<Result<CheckoutException[]>>{
   let query=supabase.from('hcn_checkout_exceptions')
-    .select('id,visit_id,kind,status,reason,requested_at,review_note')
+    .select('id,visit_id,organization_id,patient_id,caregiver_id,kind,status,reason,requested_at,review_note')
     .eq('organization_id',orgId)
     .order('requested_at',{ascending:false}).limit(100);
   if(patientId)query=query.eq('patient_id',patientId);
