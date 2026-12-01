@@ -257,6 +257,14 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
       await expect(keyboardTab).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory', exact: true })).toBeVisible();
       await testInfo.attach('clinical-directory-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
+      for (const [label, target] of tabs) {
+        await workspace.getByRole('button', { name: label, exact: true }).click();
+        await expect(page.locator(target)).toBeVisible();
+        await testInfo.attach('clinical-tab-' + label.replaceAll(' ', '-') + '-' + width, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        });
+      }
       await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
     }
 
