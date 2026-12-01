@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Clock3, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import DirectorAssistanceActions from './DirectorAssistanceActions';
+import { DirectorVisitProblemActions, DirectorCheckoutExceptionActions } from './DirectorCaregiverOperationsActions';
 import type { ScheduleFocus } from './DirectorScheduleCalendar';
 import { getUpcomingScheduleConflicts, getUnscheduledCareRequirements, getUnacknowledgedHandoffReceipts } from '@/services/hcnDirectorDashboardInsights';
 import type { OrgCoveredPatient, OrgMembershipRow } from '@/services/organizationService';
@@ -244,6 +245,38 @@ export function buildAttentionRows(
       });
     }
   }
+  if (safety?.visitProblems?.data) {
+    for (const issue of safety.visitProblems.data) {
+      if (issue.status==='resolved') continue;
+      const caregiver=members.find(m=>m.userId===issue.caregiver_id);
+      rows.push({
+        id:'visit-problem:'+issue.id,category:'visits',recordId:issue.id,
+        relatedVisitId:issue.visit_id,patientId:issue.patient_id,
+        title:'Caregiver '+issue.kind.replaceAll('_',' '),
+        detail:staffName(caregiver)+' · '+(patientNames.get(issue.patient_id)||'Patient')+
+          ' · Reported '+formatTime(issue.created_at),
+        route:'operations',severity:issue.kind==='cannot_attend'?0:1,
+        occurredAt:Date.parse(issue.created_at),
+      });
+    }
+  }
+  if (safety?.checkoutExceptions?.data) {
+    for (const exception of safety.checkoutExceptions.data) {
+      if (!['pending','provisional'].includes(exception.status)) continue;
+      rows.push({
+        id:'checkout-exception:'+exception.id,category:'documentation',
+        recordId:exception.id,relatedVisitId:exception.visit_id,
+        patientId:exception.patient_id,
+        title:exception.kind==='urgent_safety'
+          ? 'Urgent caregiver checkout requires Director review'
+          : 'Caregiver requests exceptional checkout approval',
+        detail:(patientNames.get(exception.patient_id)||'Patient')+
+          ' · Requested '+formatTime(exception.requested_at),
+        route:'operations',severity:exception.kind==='urgent_safety'?0:1,
+        occurredAt:Date.parse(exception.requested_at),
+      });
+    }
+  }
   return rows.sort((a, b) =>
     (a.category === 'assistance' ? -1 : a.severity) - (b.category === 'assistance' ? -1 : b.severity) ||
     b.occurredAt - a.occurredAt || a.id.localeCompare(b.id));
@@ -337,6 +370,8 @@ function sourceErrors(snapshot: DashboardSources | null): string[] {
     ...(safety.assistance.error ? ['caregiver assistance'] : []),
     ...(safety.requiredCare.error ? ['required care coverage'] : []),
     ...(safety.handoffReceipts.error ? ['incoming handoff acknowledgments'] : []),
+    ...(safety.visitProblems?.error ? ['caregiver visit issues'] : []),
+    ...(safety.checkoutExceptions?.error ? ['caregiver checkout exceptions'] : []),
   ];
 }
 
@@ -379,7 +414,25 @@ export function DirectorNeedsAttention({ command, members, patients, onNavigate,
         </p>
         : <ul className="hcn-office-activity-list">
           {shown.slice(0, visibleCount).map(row => <li key={row.id}>
-            {row.category === 'assistance' && snapshot?.safety?.assistance.data ? (() => {
+            {row.id.startsWith('visit-problem:') && snapshot?.safety?.visitProblems?.data ? (() => {
+              const problem=snapshot.safety.visitProblems.data.find(p=>p.id===row.recordId);
+              const caregiver=members.find(m=>m.userId===problem?.caregiver_id);
+              const patient=patients.find(p=>p.patientId===problem?.patient_id);
+              return problem ? <DirectorVisitProblemActions
+                problem={problem}
+                caregiverName={staffName(caregiver)}
+                patientName={patient?.preferredName||patient?.firstName||'Authorized patient'}
+                onUpdated={command.refreshAfterAction}
+                onOpenVisit={onOpenVisitExceptions} /> : null;
+            })() : row.id.startsWith('checkout-exception:') && snapshot?.safety?.checkoutExceptions?.data ? (() => {
+              const exception=snapshot.safety.checkoutExceptions.data.find(e=>e.id===row.recordId);
+              const patient=patients.find(p=>p.patientId===exception?.patient_id);
+              return exception ? <DirectorCheckoutExceptionActions
+                exception={exception}
+                patientName={patient?.preferredName||patient?.firstName||'Authorized patient'}
+                onUpdated={command.refreshAfterAction}
+                onOpenVisit={onOpenVisitExceptions} /> : null;
+            })() : row.category === 'assistance' && snapshot?.safety?.assistance.data ? (() => {
               const alert = snapshot.safety.assistance.data.find(a => a.id === row.recordId);
               const caregiver = members.find(member => member.userId === alert?.created_by);
               const patient = patients.find(p => p.patientId === alert?.patient_id);
