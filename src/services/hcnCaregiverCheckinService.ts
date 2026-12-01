@@ -10,7 +10,7 @@ export type CheckinReview = {
   current: boolean;
   changes: { instructions: boolean; safety: boolean; medications: boolean; notes: boolean; handoffs: boolean };
   patient: {
-    name: string; safetyInstructions: string | null; codeStatus: string | null;
+    name: string; safetyInstructions: string | null; codeStatus: string | null; codeStatusSource: string | null;
     communicationNeeds: string | null; emergencyName: string | null;
     emergencyPhone: string | null; preferredHospital: string | null;
     address: string | null;
@@ -21,7 +21,7 @@ export type CheckinReview = {
     medicalNeeds: string | null; mentalHealthNeeds: string | null;
     physicalNeeds: string | null; updatedAt: string | null;
   } | null;
-  allergies: Array<{ allergen: string; reaction: string | null; severity: string | null; notes: string | null }>;
+  allergies: Array<{ allergen: string; reaction: string | null; severity: string | null; notes: string | null; source: string | null }>;
   medications: Array<{ name: string; dosage: string | null; instructions: string | null; updatedAt: string | null }>;
   carePlan: { goals: string; permittedTasks: string | null; version: number; recordedAt: string } | null;
   recentNotes: Array<{ note: string; at: string }>;
