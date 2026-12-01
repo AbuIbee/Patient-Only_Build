@@ -63,6 +63,12 @@ export default function ClinicalCoordinationPanel({
   const [helpOpen, setHelpOpen] = useState(false);
   const helpTriggerRef = useRef<HTMLButtonElement>(null);
   const helpCloseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!helpOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    helpCloseRef.current?.focus();
+    return () => { if (previousFocus?.isConnected) previousFocus.focus(); };
+  }, [helpOpen]);
   const [associationOpen, setAssociationOpen] = useState(false);
   const [associationProvider, setAssociationProvider] = useState('');
   const [associationPatient, setAssociationPatient] = useState('');
