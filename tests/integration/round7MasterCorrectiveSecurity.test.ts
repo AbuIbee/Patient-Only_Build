@@ -144,6 +144,7 @@ describe('SEC-02 — revoked staff cannot amend notes or start/end visits for a 
     // Corrected workflow: check in FIRST, then review and acknowledge the
     // actual patient information. Premature acknowledgment is forbidden.
     const [beforeCheckinReceipt] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:'00000000000000000000000000000000',
       p_visit_id: visitId,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
@@ -152,7 +153,12 @@ describe('SEC-02 — revoked staff cannot amend notes or start/end visits for a 
     expect(beforeCheckinReceipt).toBeGreaterThanOrEqual(400);
     const [resumedStartStatus] = await rpc('start_caregiver_visit', { p_visit_id: visitId }, tok.caregiverA);
     expect(resumedStartStatus).toBe(200);
+    const [currentReviewStatus,currentReview]=await rpc('hcn_get_checkin_review',{
+      p_visit_id:visitId,
+    },tok.caregiverA);
+    expect(currentReviewStatus).toBe(200);
     const [ackStatus] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:(currentReview as {reviewToken:string}).reviewToken,
       p_visit_id: visitId,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
@@ -223,7 +229,12 @@ describe('FUNC-01 — visit completion requires notes and a manually submitted d
     // checkout without this receipt must fail; the client cannot fake it.
     const [unreviewedStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
     expect(unreviewedStatus).toBeGreaterThanOrEqual(400);
+    const [checkoutReviewStatus,checkoutReview]=await rpc('hcn_get_checkin_review',{
+      p_visit_id:visitId,
+    },tok.caregiverA);
+    expect(checkoutReviewStatus).toBe(200);
     const [reviewedStatus] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:(checkoutReview as {reviewToken:string}).reviewToken,
       p_visit_id: visitId,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
