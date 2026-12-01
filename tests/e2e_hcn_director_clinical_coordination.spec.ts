@@ -239,6 +239,8 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
       await expect(queue).toBeVisible();
       const bounds = await queue.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       expect(bounds.scroll, 'Review queue overflow at '+width+'px').toBeLessThanOrEqual(bounds.client + 1);
+      const fullPanel = await page.locator('section[aria-label="Clinical Coordination"]').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      expect(fullPanel.scroll).toBeLessThanOrEqual(fullPanel.client + 1);
       await testInfo.attach('clinical-review-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
       await workspace.getByRole('button', { name: 'Provider Directory', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory', exact: true })).toBeVisible();
