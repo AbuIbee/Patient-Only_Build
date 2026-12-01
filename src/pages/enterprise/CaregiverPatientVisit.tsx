@@ -4,6 +4,8 @@ import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { endCaregiverVisit, getMyVisitsResult, getPatientShiftHandoffsResult, startCaregiverVisit, type CaregiverVisit } from '@/services/enterpriseCaregiverWorkToolsService';
 import CaregiverCheckinReview from './CaregiverCheckinReview';
 import CaregiverVisitProblemAction from './CaregiverVisitProblemAction';
+import CaregiverVisitTasks from './CaregiverVisitTasks';
+import CaregiverCheckoutExceptions from './CaregiverCheckoutExceptions';
 
 const CHECKOUT_ITEMS = [
   { id: 'medication', label: 'Medication taken', complete: 'Taken' },
@@ -30,6 +32,8 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [reviewCurrent, setReviewCurrent] = useState(false);
+  const [tasksComplete, setTasksComplete] = useState(false);
+  const [exceptionApproved, setExceptionApproved] = useState(false);
   const [notes, setNotes] = useState('');
   const [departure, setDeparture] = useState('');
   const [outcomes, setOutcomes] = useState<CheckoutOutcomes>({});
@@ -69,7 +73,8 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
     ? new Date(Date.parse(visit.scheduledStart) - CHECK_IN_EARLY_MINUTES * 60_000)
     : null;
   const departureDate = new Date(departure);
-  const canSubmit = reviewCurrent && Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
+  const canSubmit = ((reviewCurrent && tasksComplete) || exceptionApproved)
+    && Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
     && CHECKOUT_ITEMS.every(item => outcomes[item.id]);
   const checkOut = async () => {
     if (!visit || visit.status !== 'in_progress' || !canSubmit || pending) return;
@@ -124,15 +129,19 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
           )}
           <CaregiverVisitProblemAction visit={visit} />
           {visit.status === 'in_progress' && <CaregiverCheckinReview visitId={visit.id} onVerified={setReviewCurrent} />}
+          {visit.status === 'in_progress' && <CaregiverVisitTasks visitId={visit.id} onComplete={setTasksComplete} />}
           {visit.actualStart && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p role="status" className="text-sm font-semibold text-ent-forest">Checked in: {new Date(visit.actualStart).toLocaleString()}</p>
               {visit.status === 'in_progress' && !checkoutOpen && (
-                <button type="button" className={actionClass} disabled={!reviewCurrent} onClick={() => setCheckoutOpen(true)}>Check Out</button>
+                <button type="button" className={actionClass} disabled={!(reviewCurrent && tasksComplete) && !exceptionApproved} onClick={() => setCheckoutOpen(true)}>Check Out</button>
               )}
             </div>
           )}
-          {visit.status === 'in_progress' && !reviewCurrent && <p role="alert" className="text-xs text-ent-rust">A current post-check-in update acknowledgment is required before ordinary checkout.</p>}
+          {visit.status === 'in_progress' && (!reviewCurrent || !tasksComplete) && !exceptionApproved && <p role="alert" className="text-xs text-ent-rust">Ordinary checkout requires a current post-check-in acknowledgment and documented outcomes for all required visit tasks. An exceptional checkout is recorded separately for Director review.</p>}
+          {visit.status === 'in_progress' && <CaregiverCheckoutExceptions visit={visit}
+            onExceptionalApproval={setExceptionApproved}
+            onEmergencyCompleted={() => {setLoading(true);setLoadAttempt(n=>n+1);}} />}
           {visit.status === 'in_progress' && checkoutOpen && (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void checkOut(); }}>
               <label className="block space-y-1 text-sm font-semibold text-ent-ink">
