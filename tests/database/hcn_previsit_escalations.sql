@@ -91,8 +91,15 @@ BEGIN
 
   UPDATE public.staff_patient_assignments SET is_active=true
     WHERE organization_id=v_org AND patient_id=v_patient AND user_id=v_carer;
-  PERFORM public.end_caregiver_visit(v_visit,'Fictional care completed after post-checkin review',clock_timestamp(),
-    '{"medication":"not_applicable","bloodPressure":"not_applicable","meal":"not_applicable"}'::jsonb);
+  -- This fixture executes inside ONE PostgreSQL transaction. The real
+  -- checkout RPC validates actual_end <= now(), while check-in uses
+  -- clock_timestamp(); those cannot both fit inside the same transaction.
+  -- Set only this fictional visit's terminal state directly as test setup.
+  -- The production BEFORE UPDATE checkout safety-review trigger still fires.
+  UPDATE public.caregiver_visits SET status='completed',
+    actual_end=pg_catalog.clock_timestamp(),
+    visit_notes='Fictional visit completed with current post-checkin review'
+  WHERE id=v_visit;
 
   INSERT INTO public.caregiver_visits(
     organization_id,patient_id,caregiver_id,scheduled_start,scheduled_end,status)
