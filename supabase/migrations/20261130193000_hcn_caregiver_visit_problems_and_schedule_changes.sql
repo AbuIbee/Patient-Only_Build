@@ -132,7 +132,7 @@ ON public.hcn_caregiver_schedule_changes FOR SELECT TO authenticated USING (
     SELECT 1 FROM public.organization_memberships m
     JOIN public.organization_licenses l ON l.organization_id=m.organization_id
        AND l.status='active' AND l.license_number IS NOT NULL
-    WHERE m.organization_id=organization_id AND m.user_id=auth.uid() AND m.status='active'
+    WHERE m.organization_id=hcn_caregiver_schedule_changes.organization_id AND m.user_id=auth.uid() AND m.status='active'
       AND (m.user_id=previous_caregiver_id OR m.user_id=next_caregiver_id)
   ) OR hcn_private.current_director_patient_v1(organization_id,patient_id)
 );
