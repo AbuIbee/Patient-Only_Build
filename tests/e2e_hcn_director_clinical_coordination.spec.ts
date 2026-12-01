@@ -88,9 +88,14 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await expect(page.getByRole('button', { name: 'Expand guide' })).toBeVisible();
     await page.getByRole('button', { name: 'Expand guide' }).click();
     await expect(guide).toBeVisible();
-    await page.getByRole('button', { name: 'Help & instructions' }).click();
-    await expect(page.locator('#hcn-clinical-help')).toContainText('Do not wait for an electronic response');
-    await page.getByRole('button', { name: 'Close help' }).click();
+    const helpTrigger = page.getByRole('button', { name: 'Help & instructions' });
+    await helpTrigger.click();
+    const helpDialog = page.getByRole('dialog', { name: 'Clinical Coordination Help' });
+    await expect(helpDialog).toContainText('Do not wait for an electronic response');
+    await expect(helpDialog.getByRole('button', { name: 'Close help' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(helpDialog).toHaveCount(0);
+    await expect(helpTrigger).toBeFocused();
     const workspace = page.getByRole('navigation', { name: 'Clinical Coordination workspace' });
     await expect(workspace.getByRole('button')).toHaveCount(7);
     const overview = page.getByRole('region', { name: 'Clinical Coordination Overview' });
