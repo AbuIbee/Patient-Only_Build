@@ -269,7 +269,7 @@ BEGIN
         'name',COALESCE(NULLIF(btrim(p.preferred_name),''),
           btrim(p.first_name||' '||p.last_name)),
         'safetyInstructions',p.safety_response_instructions,
-        'codeStatus',p.code_status,'communicationNeeds',p.communication_needs,
+        'codeStatus',p.code_status,'codeStatusSource',p.code_status_source,'communicationNeeds',p.communication_needs,
         'emergencyName',p.emergency_contact_name,
         'emergencyPhone',p.emergency_contact_phone,
         'preferredHospital',p.preferred_hospital,'address',p.address
@@ -287,7 +287,7 @@ BEGIN
     ),
     'allergies',COALESCE((
       SELECT jsonb_agg(jsonb_build_object('allergen',q.allergen,'reaction',q.reaction,
-        'severity',q.severity,'notes',q.notes) ORDER BY q.allergen)
+        'severity',q.severity,'notes',q.notes,'source',q.source) ORDER BY q.allergen)
       FROM public.patient_allergies q WHERE q.patient_id=v.patient_id
     ),'[]'::jsonb),
     'medications',COALESCE((
