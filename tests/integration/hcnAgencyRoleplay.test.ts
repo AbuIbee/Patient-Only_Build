@@ -242,8 +242,21 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
     expect(await http('GET', '/rest/v1/messages?conversation_id=eq.' + clinical.id + '&select=id',
       undefined, patient.token)).toEqual([200, []]);
   } finally {
-    sql('DELETE FROM hcn_previsit_acknowledgments WHERE visit_id IN ' +
-      '(SELECT id FROM caregiver_visits WHERE organization_id=' + quote(org) + ')');
+    // Preserve production audit FK integrity: cleanup only this disposable agency.
+    const orgQ=quote(org);
+    const visitIds='(SELECT id FROM caregiver_visits WHERE organization_id='+orgQ+')';
+    const taskIds='(SELECT id FROM hcn_visit_required_tasks WHERE visit_id IN '+visitIds+')';
+    sql('DELETE FROM hcn_visit_task_receipt_events WHERE visit_task_id IN '+taskIds+';'+
+      'DELETE FROM hcn_visit_task_receipts WHERE visit_task_id IN '+taskIds+';'+
+      'DELETE FROM hcn_visit_required_tasks WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_checkout_exception_events WHERE exception_id IN (SELECT id FROM hcn_checkout_exceptions WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_checkout_exceptions WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_caregiver_visit_problem_events WHERE problem_id IN (SELECT id FROM hcn_caregiver_visit_problems WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_caregiver_visit_problems WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_caregiver_schedule_change_receipts WHERE change_id IN (SELECT id FROM hcn_caregiver_schedule_changes WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_caregiver_schedule_changes WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_checkin_review_versions WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_previsit_acknowledgments WHERE visit_id IN '+visitIds+';');
     if (patient) sql('DELETE FROM patients WHERE id=' + quote(patient.id));
     sql('DELETE FROM organizations WHERE id=' + quote(org));
     for (const id of users) await authDeleteUser(id);
