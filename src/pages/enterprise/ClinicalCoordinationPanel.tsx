@@ -61,6 +61,8 @@ export default function ClinicalCoordinationPanel({
   const [requestFilter, setRequestFilter] = useState<'all' | 'overdue' | 'review' | 'approval'>('all');
   const [pendingAccountsOnly, setPendingAccountsOnly] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const helpTriggerRef = useRef<HTMLButtonElement>(null);
+  const helpCloseRef = useRef<HTMLButtonElement>(null);
   const [associationOpen, setAssociationOpen] = useState(false);
   const [associationProvider, setAssociationProvider] = useState('');
   const [associationPatient, setAssociationPatient] = useState('');
