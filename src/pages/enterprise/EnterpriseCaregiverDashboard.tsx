@@ -30,6 +30,7 @@ import { getMyConversationsResult, createConversation, searchMyConversationsResu
 import CareConversations, { ConversationThread } from '@/components/communications/CareConversations';
 import CaregiverAssistanceAction from './CaregiverAssistanceAction';
 import CaregiverResponseTracker from './CaregiverResponseTracker';
+import CaregiverTravelReadiness from './CaregiverTravelReadiness';
 import { inviteTherapist } from '@/services/therapistConnectionService';
 import { getHelpActivationHistory } from '@/services/helpActivationService';
 import { requestAccountDeletion, cancelAccountDeletionRequest, getMyAccountDeletionRequestsResult, type AccountDeletionRequest } from '@/services/accountDeletionService';
@@ -836,6 +837,7 @@ function DashboardView({ patients, orgId, onNavigate, onOpenVisit, onPatientRegi
                 <span className="inline-block mt-1 text-[11px] font-semibold text-gentle-coral bg-gentle-coral/10 px-2 py-0.5 rounded-full">Late — past scheduled start</span>
               )}
               <button type="button" onClick={() => onOpenVisit(nextVisit)} className="text-sm font-semibold text-ent-forest hover:underline mt-2 inline-block">Open patient visit →</button>
+              <CaregiverTravelReadiness orgId={orgId} patientId={nextVisit.patientId} scheduledStart={nextVisit.scheduledStart} />
             </div>
           </div>
         )}
