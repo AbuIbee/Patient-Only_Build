@@ -93,6 +93,10 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     const helpDialog = page.getByRole('dialog', { name: 'Clinical Coordination Help' });
     await expect(helpDialog).toContainText('Do not wait for an electronic response');
     await expect(helpDialog.getByRole('button', { name: 'Close help' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(helpDialog.locator('summary').last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(helpDialog.getByRole('button', { name: 'Close help' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(helpDialog).toHaveCount(0);
     await expect(helpTrigger).toBeFocused();
