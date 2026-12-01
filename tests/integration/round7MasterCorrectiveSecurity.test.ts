@@ -76,8 +76,28 @@ afterAll(async () => {
   // leftover row from a prior run's aborted/failed teardown.
   // New care-operations records intentionally use restrictive patient FKs for audit
   // integrity. Delete only this synthetic test patient's dependent records first.
-  sql(`DELETE FROM public.hcn_previsit_acknowledgments WHERE patient_id='${ids.patientA}';
-       DELETE FROM public.hcn_care_escalations WHERE patient_id='${ids.patientA}';`);
+  // Remove only fictional audit children before patient deletion cascades
+  // its visits. Production audit objects retain restrictive FK semantics.
+  sql(`
+    DELETE FROM public.hcn_visit_task_receipt_events WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_visit_task_receipts WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_checkout_exception_events WHERE exception_id IN
+      (SELECT id FROM public.hcn_checkout_exceptions WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_checkout_exceptions WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_caregiver_visit_problem_events WHERE problem_id IN
+      (SELECT id FROM public.hcn_caregiver_visit_problems WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_caregiver_visit_problems WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_caregiver_schedule_change_receipts WHERE change_id IN
+      (SELECT id FROM public.hcn_caregiver_schedule_changes WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_caregiver_schedule_changes WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_checkin_review_versions WHERE visit_id IN
+      (SELECT id FROM public.caregiver_visits WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_previsit_acknowledgments WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_care_escalations WHERE patient_id='${ids.patientA}';
+  `);
   sql(`DELETE FROM public.patients WHERE id='${ids.patientA}';`);
   sql(`DELETE FROM organizations WHERE id='${ORG}';`);
   for (const id of Object.values(ids)) await authDeleteUser(id);
@@ -227,6 +247,11 @@ describe('FUNC-01 — visit completion requires notes and a manually submitted d
 
     // After check-in, explicitly acknowledge current patient updates. A direct
     // checkout without this receipt must fail; the client cannot fake it.
+    // SEC-02 already acknowledged this exact visit to exercise revocation.
+    // Clear ONLY its fictional receipt to test the checkout guard's real
+    // missing-ack condition rather than testing an already reviewed visit.
+    sql(`DELETE FROM public.hcn_checkin_review_versions WHERE visit_id='${visitId}';
+      DELETE FROM public.hcn_previsit_acknowledgments WHERE visit_id='${visitId}';`);
     const [unreviewedStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
     expect(unreviewedStatus).toBeGreaterThanOrEqual(400);
     const [checkoutReviewStatus,checkoutReview]=await rpc('hcn_get_checkin_review',{
