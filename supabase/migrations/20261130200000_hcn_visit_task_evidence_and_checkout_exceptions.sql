@@ -299,3 +299,19 @@ END;
 $fn$;
 REVOKE ALL ON FUNCTION public.hcn_caregiver_emergency_checkout(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.hcn_caregiver_emergency_checkout(uuid,text) TO authenticated;
+
+
+CREATE FUNCTION public.hcn_director_get_visit_task_assignments(p_visit uuid)
+RETURNS TABLE(task_id uuid, required boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $fn$
+DECLARE v public.caregiver_visits;
+BEGIN
+  SELECT * INTO v FROM public.caregiver_visits WHERE id=p_visit;
+  IF v.id IS NULL OR NOT hcn_private.current_director_patient_v1(v.organization_id,v.patient_id)
+  THEN RAISE EXCEPTION 'Current Director authorization required' USING ERRCODE='42501';END IF;
+  RETURN QUERY SELECT t.task_id,t.required FROM public.hcn_visit_required_tasks t
+    WHERE t.visit_id=v.id AND t.organization_id=v.organization_id AND t.patient_id=v.patient_id;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.hcn_director_get_visit_task_assignments(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.hcn_director_get_visit_task_assignments(uuid) TO authenticated;
