@@ -116,6 +116,7 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       p_visit_id: visit.id,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
+      p_review_token: '00000000000000000000000000000000',
       p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
     }, caregiver.token);
     expect(beforeCheckinAck).toBeGreaterThanOrEqual(400);
@@ -132,10 +133,14 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
     expect(blocked).toMatchObject({ message: 'You are already checked in with Synthetic Roleplay. Check out from Synthetic Roleplay first.' });
     const checkedIn = outcomes[winningIndex][1] as { status: string; actual_start: string; id: string };
     expect(checkedIn.status).toBe('in_progress');
+    const displayed=await invoke<{reviewToken:string}>(caregiver,'hcn_get_checkin_review',{
+      p_visit_id:checkedIn.id,
+    });
     const receipt = await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
       p_visit_id: checkedIn.id,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
+      p_review_token:displayed.reviewToken,
       p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
     });
     expect(receipt).toBeTruthy();
@@ -159,10 +164,14 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       caregiver, 'start_caregiver_visit', { p_visit_id: nextVisit.id },
     );
     expect(nextCheckin.status).toBe('in_progress');
+    const nextDisplayed=await invoke<{reviewToken:string}>(caregiver,'hcn_get_checkin_review',{
+      p_visit_id:nextVisit.id,
+    });
     await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
       p_visit_id: nextVisit.id,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
       p_handoff_ids: [],
+      p_review_token:nextDisplayed.reviewToken,
       p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
     });
     await invoke(caregiver, 'end_caregiver_visit', {
