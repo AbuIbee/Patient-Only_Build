@@ -52,10 +52,8 @@ BEGIN
     PERFORM public.hcn_acknowledge_checkin_review(
       v_visit,v_sections,ARRAY[]::uuid[],v_attestation,repeat('0',32));
   EXCEPTION WHEN invalid_parameter_value OR insufficient_privilege THEN v_deny:=true; END;
-  INSERT INTO hcn_ops_results VALUES('review cannot be acknowledged before check-in',v_deny);
-
-  INSERT INTO hcn_ops_results VALUES('visit checks in before reviewing updates',
-    (public.start_caregiver_visit(v_visit)).status='in_progress');
+  INSERT INTO hcn_ops_results VALUES('cannot acknowledge before check-in but may check in first',
+    v_deny AND (public.start_caregiver_visit(v_visit)).status='in_progress');
   v_deny:=false;
   BEGIN
     PERFORM public.hcn_acknowledge_checkin_review(
