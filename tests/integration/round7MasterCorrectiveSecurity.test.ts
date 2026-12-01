@@ -219,6 +219,17 @@ describe('FUNC-01 — visit completion requires notes and a manually submitted d
     expect(directorStatus).toBe(403);
     expect(sql(`SELECT status FROM public.caregiver_visits WHERE id='${visitId}' AND actual_end IS NULL;`)).toBe('in_progress');
 
+    // After check-in, explicitly acknowledge current patient updates. A direct
+    // checkout without this receipt must fail; the client cannot fake it.
+    const [unreviewedStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
+    expect(unreviewedStatus).toBeGreaterThanOrEqual(400);
+    const [reviewedStatus] = await rpc('hcn_acknowledge_checkin_review', {
+      p_visit_id: visitId,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    }, tok.caregiverA);
+    expect(reviewedStatus).toBe(200);
     const [realStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
     expect(realStatus).toBe(200);
     expect(sql(`SELECT status FROM public.caregiver_visits WHERE id='${visitId}' AND actual_end=actual_start;`)).toBe('completed');
