@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { endCaregiverVisit, getMyVisitsResult, getPatientShiftHandoffsResult, startCaregiverVisit, type CaregiverVisit } from '@/services/enterpriseCaregiverWorkToolsService';
-import { acknowledgePrevisit, PREVISIT_SECTIONS } from '@/services/hcnCareOperationsService';
+import CaregiverCheckinReview from './CaregiverCheckinReview';
+import CaregiverVisitProblemAction from './CaregiverVisitProblemAction';
+import CaregiverVisitTasks from './CaregiverVisitTasks';
+import CaregiverCheckoutExceptions from './CaregiverCheckoutExceptions';
+import CaregiverOfflineCheckoutDraft from './CaregiverOfflineCheckoutDraft';
+import { deleteProtectedCheckoutDraft } from '@/services/hcnProtectedCheckoutDraft';
 
 const CHECKOUT_ITEMS = [
   { id: 'medication', label: 'Medication taken', complete: 'Taken' },
@@ -28,9 +33,22 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
   const [error, setError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [reviewCurrent, setReviewCurrent] = useState(false);
+  const [tasksComplete, setTasksComplete] = useState(false);
+  const [exceptionApproved, setExceptionApproved] = useState(false);
   const [notes, setNotes] = useState('');
   const [departure, setDeparture] = useState('');
   const [outcomes, setOutcomes] = useState<CheckoutOutcomes>({});
+
+  useEffect(() => {
+    if (visit?.status !== 'completed') return;
+    let active = true;
+    void supabase.auth.getUser().then(async result => {
+      if (!active || !result.data.user) return;
+      await deleteProtectedCheckoutDraft(result.data.user.id,visit.id);
+    });
+    return () => { active=false; };
+  }, [visit?.status, visit?.id]);
 
   useEffect(() => {
     let active = true;
@@ -52,11 +70,10 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
     setPending(true);
     setError(null);
     try {
-      const receipt = await acknowledgePrevisit(visit.id, PREVISIT_SECTIONS.map(section => section.id));
-      if (receipt.error) { setError(receipt.error); return; }
       const result = await startCaregiverVisit(visit.id);
       if (!result.visit) { setError(result.error ?? 'Could not check in.'); return; }
       setVisit(result.visit);
+      setReviewCurrent(false);
     } catch {
       setError('Could not confirm check-in. Reopen the visit to check its status.');
     } finally {
@@ -68,7 +85,8 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
     ? new Date(Date.parse(visit.scheduledStart) - CHECK_IN_EARLY_MINUTES * 60_000)
     : null;
   const departureDate = new Date(departure);
-  const canSubmit = Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
+  const canSubmit = ((reviewCurrent && tasksComplete) || exceptionApproved)
+    && Number.isFinite(departureDate.getTime()) && notes.trim().length > 0
     && CHECKOUT_ITEMS.every(item => outcomes[item.id]);
   const checkOut = async () => {
     if (!visit || visit.status !== 'in_progress' || !canSubmit || pending) return;
@@ -83,6 +101,11 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
       const result = await endCaregiverVisit(visit.id, notes.trim(), departureDate.toISOString(), checklist);
       if (!result.visit) { setError(result.error ?? 'Could not check out.'); return; }
       setVisit(result.visit);
+      const authenticated = await supabase.auth.getUser();
+      if (authenticated.data.user) {
+        const cleared = await deleteProtectedCheckoutDraft(authenticated.data.user.id,visit.id);
+        if (cleared.error) setError('Checkout recorded on server; local encrypted draft deletion needs attention: '+cleared.error);
+      }
       setCheckoutOpen(false);
       setNotes('');
       setDeparture('');
@@ -114,21 +137,28 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
           </p>
           {visit.status === 'scheduled' && (
             <div className="space-y-2">
-              <p className="text-sm text-ent-text">Before checking in, review the patient’s recent updates, care plan, medications, contacts and handoff in this chart.</p>
+              <p className="text-sm text-ent-text">Check in first. Patient instructions, safety precautions, medication updates and incoming handoffs will be highlighted immediately afterward and must be acknowledged.</p>
               {checkInOpens && <p className="text-sm text-ent-muted">Check-in opens {checkInOpens.toLocaleString()}.</p>}
               <button type="button" className={actionClass} disabled={pending} onClick={() => { void checkIn(); }}>
-                {pending ? 'Checking in…' : 'Confirm Review & Check In'}
+                {pending ? 'Checking in…' : 'Check In'}
               </button>
             </div>
           )}
+          <CaregiverVisitProblemAction visit={visit} />
+          {visit.status === 'in_progress' && <CaregiverCheckinReview visitId={visit.id} onVerified={setReviewCurrent} />}
+          {visit.status === 'in_progress' && <CaregiverVisitTasks visitId={visit.id} onComplete={setTasksComplete} />}
           {visit.actualStart && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p role="status" className="text-sm font-semibold text-ent-forest">Checked in: {new Date(visit.actualStart).toLocaleString()}</p>
               {visit.status === 'in_progress' && !checkoutOpen && (
-                <button type="button" className={actionClass} onClick={() => setCheckoutOpen(true)}>Check Out</button>
+                <button type="button" className={actionClass} disabled={!(reviewCurrent && tasksComplete) && !exceptionApproved} onClick={() => setCheckoutOpen(true)}>Check Out</button>
               )}
             </div>
           )}
+          {visit.status === 'in_progress' && (!reviewCurrent || !tasksComplete) && !exceptionApproved && <p role="alert" className="text-xs text-ent-rust">Ordinary checkout requires a current post-check-in acknowledgment and documented outcomes for all required visit tasks. An exceptional checkout is recorded separately for Director review.</p>}
+          {visit.status === 'in_progress' && <CaregiverCheckoutExceptions visit={visit}
+            onExceptionalApproval={setExceptionApproved}
+            onEmergencyCompleted={() => {setLoading(true);setLoadAttempt(n=>n+1);}} />}
           {visit.status === 'in_progress' && checkoutOpen && (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void checkOut(); }}>
               <label className="block space-y-1 text-sm font-semibold text-ent-ink">
@@ -162,6 +192,14 @@ export default function CaregiverPatientVisit({ organizationId, patientId, visit
                   placeholder="Care provided, why any applicable task was missed, and follow-up needed."
                   className="block w-full rounded-xl border border-ent-line bg-white px-3 py-2 font-normal" />
               </label>
+              <CaregiverOfflineCheckoutDraft orgId={organizationId} patientId={patientId} visitId={visit.id}
+                assignedCaregiverId={visit.caregiverId}
+                notes={notes} departure={departure}
+                outcomes={Object.fromEntries(Object.entries(outcomes)) as Record<string,string>}
+                onRestored={draft => {
+                  setNotes(draft.notes);setDeparture(draft.departure);
+                  setOutcomes(draft.outcomes as CheckoutOutcomes);
+                }} />
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={actionClass} disabled={!canSubmit || pending}>{pending ? 'Saving visit…' : 'Submit & Check Out'}</button>
                 <button type="button" className={secondaryClass} disabled={pending} onClick={() => setCheckoutOpen(false)}>Cancel</button>

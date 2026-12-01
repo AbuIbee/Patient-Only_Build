@@ -112,18 +112,18 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       p_org_id: org, p_patient_id: patient.id, p_caregiver_id: caregiver.id,
       p_scheduled_start: new Date(now).toISOString(), p_scheduled_end: new Date(now + 5 * 60_000).toISOString(),
     });
-    const [beforeReview] = await rpc('start_caregiver_visit', { p_visit_id: visit.id }, caregiver.token);
-    expect(beforeReview).toBeGreaterThanOrEqual(400);
+    const [beforeCheckinAck] = await rpc('hcn_acknowledge_checkin_review', {
+      p_visit_id: visit.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_review_token: '00000000000000000000000000000000',
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    }, caregiver.token);
+    expect(beforeCheckinAck).toBeGreaterThanOrEqual(400);
     const parallelVisit = await invoke<{ id: string }>(director, 'hcn_director_schedule_assigned_visit', {
       p_org_id: org, p_patient_id: patient.id, p_caregiver_id: caregiver.id,
       p_scheduled_start: new Date(now + 5 * 60_000).toISOString(), p_scheduled_end: new Date(now + 65 * 60_000).toISOString(),
     });
-    for (const candidate of [visit, parallelVisit]) {
-      await invoke(caregiver, 'hcn_acknowledge_previsit', {
-        p_visit_id: candidate.id, p_sections: ['patient_updates', 'care_plan', 'medications', 'healthcare_contacts', 'handoffs'],
-        p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
-      });
-    }
     const outcomes = await Promise.all([visit, parallelVisit].map(candidate =>
       rpc('start_caregiver_visit', { p_visit_id: candidate.id }, caregiver.token)));
     const winningIndex = outcomes.findIndex(([status]) => status === 200);
@@ -133,6 +133,17 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
     expect(blocked).toMatchObject({ message: 'You are already checked in with Synthetic Roleplay. Check out from Synthetic Roleplay first.' });
     const checkedIn = outcomes[winningIndex][1] as { status: string; actual_start: string; id: string };
     expect(checkedIn.status).toBe('in_progress');
+    const displayed=await invoke<{reviewToken:string}>(caregiver,'hcn_get_checkin_review',{
+      p_visit_id:checkedIn.id,
+    });
+    const receipt = await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
+      p_visit_id: checkedIn.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_review_token:displayed.reviewToken,
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    });
+    expect(receipt).toBeTruthy();
     const departure = checkedIn.actual_start;
     const visitNote = 'Fictional caregiver: visit completed and the patient update was reviewed. ' + run;
     await invoke(caregiver, 'end_caregiver_visit', {
@@ -153,6 +164,16 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
       caregiver, 'start_caregiver_visit', { p_visit_id: nextVisit.id },
     );
     expect(nextCheckin.status).toBe('in_progress');
+    const nextDisplayed=await invoke<{reviewToken:string}>(caregiver,'hcn_get_checkin_review',{
+      p_visit_id:nextVisit.id,
+    });
+    await invoke(caregiver, 'hcn_acknowledge_checkin_review', {
+      p_visit_id: nextVisit.id,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_review_token:nextDisplayed.reviewToken,
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    });
     await invoke(caregiver, 'end_caregiver_visit', {
       p_visit_id: nextVisit.id, p_visit_notes: 'Fictional next visit finished.', p_actual_end: nextCheckin.actual_start,
       p_checklist: { medication: 'not_applicable', bloodPressure: 'not_applicable', meal: 'not_applicable' },
@@ -221,8 +242,21 @@ it('rehearses a fictional agency in role order, with specialist handoffs after t
     expect(await http('GET', '/rest/v1/messages?conversation_id=eq.' + clinical.id + '&select=id',
       undefined, patient.token)).toEqual([200, []]);
   } finally {
-    sql('DELETE FROM hcn_previsit_acknowledgments WHERE visit_id IN ' +
-      '(SELECT id FROM caregiver_visits WHERE organization_id=' + quote(org) + ')');
+    // Preserve production audit FK integrity: cleanup only this disposable agency.
+    const orgQ=quote(org);
+    const visitIds='(SELECT id FROM caregiver_visits WHERE organization_id='+orgQ+')';
+    const taskIds='(SELECT id FROM hcn_visit_required_tasks WHERE visit_id IN '+visitIds+')';
+    sql('DELETE FROM hcn_visit_task_receipt_events WHERE visit_task_id IN '+taskIds+';'+
+      'DELETE FROM hcn_visit_task_receipts WHERE visit_task_id IN '+taskIds+';'+
+      'DELETE FROM hcn_visit_required_tasks WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_checkout_exception_events WHERE exception_id IN (SELECT id FROM hcn_checkout_exceptions WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_checkout_exceptions WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_caregiver_visit_problem_events WHERE problem_id IN (SELECT id FROM hcn_caregiver_visit_problems WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_caregiver_visit_problems WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_caregiver_schedule_change_receipts WHERE change_id IN (SELECT id FROM hcn_caregiver_schedule_changes WHERE visit_id IN '+visitIds+');'+
+      'DELETE FROM hcn_caregiver_schedule_changes WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_checkin_review_versions WHERE visit_id IN '+visitIds+';'+
+      'DELETE FROM hcn_previsit_acknowledgments WHERE visit_id IN '+visitIds+';');
     if (patient) sql('DELETE FROM patients WHERE id=' + quote(patient.id));
     sql('DELETE FROM organizations WHERE id=' + quote(org));
     for (const id of users) await authDeleteUser(id);
