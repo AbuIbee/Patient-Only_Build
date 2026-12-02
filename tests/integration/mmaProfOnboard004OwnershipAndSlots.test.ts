@@ -117,12 +117,18 @@ describe('MMA-PROF-ONBOARD-004 Organization Owner/Director separation and specia
     expect(statusB).toBe(400);
   });
 
-  it('a Complete org (2 specialist slots) allows one of each specialty, then blocks a third', async () => {
-    const orgId = makeTierOrg('complete', 2, `Complete Slots Org ${stamp}`);
-    const appA = await submitAndVerifySpecialistApplication(orgId, 'medical_professional');
-    expect((await rpc('director_approve_application', { p_application_id: appA }, tok.director))[0]).toBe(200);
-    const appB = await submitAndVerifySpecialistApplication(orgId, 'therapist');
-    expect((await rpc('director_approve_application', { p_application_id: appB }, tok.director))[0]).toBe(200);
+  it('a Complete org shares three specialist slots and denies the fourth approval without a membership', async () => {
+    const orgId = makeTierOrg('complete', 3, `Complete Slots Org ${stamp}`);
+    for (const role of ['medical_professional', 'therapist', 'medical_professional'] as const) {
+      const appId = await submitAndVerifySpecialistApplication(orgId, role);
+      expect((await rpc('director_approve_application', { p_application_id: appId }, tok.director))[0]).toBe(200);
+    }
+    const fourth = await submitAndVerifySpecialistApplication(orgId, 'therapist');
+    const [status] = await rpc('director_approve_application', { p_application_id: fourth }, tok.director);
+    expect(status).toBe(400);
+    expect(sql(`SELECT count(*) FROM organization_memberships WHERE organization_id='${orgId}'
+      AND org_role IN ('medical_professional','therapist') AND status='active'`)).toBe('3');
+    expect(sql(`SELECT status FROM professional_applications WHERE id='${fourth}'`)).toBe('pending_review');
   });
 
   it('a legacy (non-tier) organization is completely unaffected by the specialist-slot model', async () => {
