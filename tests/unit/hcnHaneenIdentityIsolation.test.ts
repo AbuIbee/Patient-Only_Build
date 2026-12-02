@@ -52,7 +52,7 @@ describe('Haneen customer-facing branding', () => {
     const expected = [BAA_TITLE, BAA_SUBTITLE, ...BAA_SECTIONS.map(({ heading, body }) => `${heading}\n${body}`)].join('\n\n');
     expect(expected).not.toMatch(legacyBrand);
     expect(sql).toContain(BAA_TEMPLATE_VERSION);
-    expect(sql.split('$hcn_baa$')[1].trim()).toBe(expected);
+    expect(sql.split('$hcn_baa$')[1].replaceAll('\r\n', '\n').trim()).toBe(expected);
   });
 
   it('keeps enterprise sign-in and patient access routing', () => {

@@ -117,7 +117,7 @@ async function signIn(page: Page, email: string, officePath: string) {
 const ADMIN_ITEMS = ['Director Dashboard', 'Organization Overview', 'Professional Applications & Approvals', 'Staff Management', 'Patient Management', 'Assignments and Coverage', 'Scheduling Oversight', 'Care Operations', 'Incidents and Escalations', 'Care Communications', 'Reports and Insights', 'Licensing and Entitlements', 'Organization Settings'];
 const MEDICAL_ITEMS = ['Clinical Dashboard', 'My Patients', 'Clinical Schedule', 'Assessments', 'Diagnoses & Allergies', 'Medications & Orders', 'Care Plan Review', 'Clinical Documentation', 'Care Team Communication', 'Reports & Outcomes', 'My Credentials', 'Settings & Account'];
 const THERAPY_ITEMS = ['Therapy Dashboard', 'My Therapy Patients', 'Session Schedule', 'Treatment Plans', 'Therapy Notes', 'Goals & Progress', 'Care Team Communication', 'Reports & Outcomes', 'My Credentials', 'Documents', 'Settings & Account'];
-const PATIENT_ITEMS = ['My Dashboard', 'My Care Plan', 'My Appointments', 'My Health Information', 'My Medications', 'My Messages', 'My Care Team', 'My Documents', 'My Preferences', 'Settings & Account'];
+const PATIENT_ITEMS = ['Home', 'My Care Information', 'How I Feel', 'Care Partner', 'Medications', 'Reminders', 'My Day', 'Family', 'Documents'];
 
 test.describe('Wave B — Admin/Director office (13 destinations)', () => {
   test('every destination navigates without a runtime error', async ({ page }) => {
@@ -190,10 +190,11 @@ test.describe('Wave B — Therapy office (11 destinations)', () => {
 test.describe('Wave B — Enterprise Patient office (10 destinations)', () => {
   test('every destination navigates without a runtime error', async ({ page }) => {
     const errors = await signIn(page, emails.patient, '/Professional/Patient');
-    await expect(page.getByText('My Dashboard').first()).toBeVisible({ timeout: 15000 });
+    const navigation = page.getByRole('navigation');
+    await expect(navigation.getByRole('button', { name: 'Home', exact: true })).toBeVisible({ timeout: 15000 });
     for (const label of PATIENT_ITEMS) {
-      await page.getByRole('button', { name: label, exact: true }).click();
-      await page.waitForTimeout(150);
+      await navigation.getByRole('button', { name: label, exact: true }).click();
+      await expect(page.getByRole('main')).toBeVisible();
     }
     expect(errors, `Runtime errors: ${errors.join(' | ')}`).toEqual([]);
   });

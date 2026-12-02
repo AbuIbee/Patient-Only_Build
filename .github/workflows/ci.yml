@@ -157,6 +157,7 @@ jobs:
           export MMA_E2E_DB_CONTAINER="$MMA_TEST_DB_CONTAINER"
           PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/clinical-acceptance.json npx playwright test --project=chromium --reporter=html,json \
             tests/e2e_self_service_onboarding_ui.spec.ts \
+            tests/e2e_patient_record_tabs.spec.ts \
             tests/e2e_hcn_coordination_plan_ui.spec.ts \
             tests/e2e_hcn_director_clinical_coordination.spec.ts \
             tests/e2e_hcn_caregiver_clinical_role_views.spec.ts \
@@ -166,6 +167,13 @@ jobs:
             tests/e2e_hcn_master28_provider_messaging.spec.ts \
             tests/e2e_hcn_master28_office_owner_approval.spec.ts \
             tests/e2e_hcn_master28_owner_office_approval.spec.ts
+      - name: Run Patient portal navigation regression
+        run: |
+          eval "$(node scripts/disposable_supabase.mjs env | sed 's/^/export /')"
+          export MMA_E2E_FRONTEND_BASE=http://127.0.0.1:5280
+          export MMA_E2E_API_BASE="$MMA_TEST_API_BASE"
+          export MMA_E2E_DB_CONTAINER="$MMA_TEST_DB_CONTAINER"
+          npx playwright test --project=chromium --workers=1 tests/e2e_five_office_navigation_acceptance.spec.ts -g 'Enterprise Patient office' --reporter=line
       - name: Reject missing, skipped, failed or flaky mandatory browser evidence
         run: |
           node --input-type=module <<'NODE'
