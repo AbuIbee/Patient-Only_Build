@@ -6,9 +6,13 @@
 import { supabase } from '@/lib/supabase';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type OrgRole = 'director' | 'caregiver' | 'therapist' | 'medical_professional' | 'billing_admin';
+export type OrgRole = 'director' | 'co_director' | 'caregiver' | 'therapist' | 'medical_professional' | 'billing_admin';
 export type OrgPackageType = 'therapist' | 'integrated_care';
 export type StaffRole = 'caregiver' | 'therapist' | 'medical_professional';
+
+export function isDirectorOrgRole(role: OrgRole): boolean {
+  return role === 'director' || role === 'co_director';
+}
 
 export interface MyOrganization {
   organizationId: string;
