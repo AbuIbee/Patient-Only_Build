@@ -59,6 +59,7 @@ test('a real signed-in Director creates a coordination plan, adds a participant,
     const directorNav = page.getByRole('navigation', { name: 'ADMIN OFFICE navigation' });
     await expect(directorNav.getByRole('button', { name: 'Clinical Coordination' })).toBeVisible({ timeout: 20000 });
     await directorNav.getByRole('button', { name: 'Clinical Coordination' }).click();
+    await page.getByRole('navigation', { name: 'Clinical Coordination workspace' }).getByRole('button', { name: 'Care Plans & Tasks', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Coordination Plans' })).toBeVisible({ timeout: 20000 });
 
     // Select the patient in the Coordination Plans section specifically
@@ -84,7 +85,7 @@ test('a real signed-in Director creates a coordination plan, adds a participant,
     await page.getByRole('combobox', { name: 'Task type' }).selectOption('general');
     await page.getByRole('combobox', { name: 'Assigned staff' }).selectOption(ctx.caregiverId);
     await page.getByRole('button', { name: /^create coordination task$/i }).click();
-    await expect(page.getByText('Synthetic Mobility Follow-up')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Synthetic Mobility Follow-up', { exact: true })).toBeVisible({ timeout: 15000 });
     const taskCount = sql("SELECT count(*) FROM hcn_coordination_tasks WHERE organization_id='" + ctx.orgId + "';");
     expect(taskCount).toBe('1');
 

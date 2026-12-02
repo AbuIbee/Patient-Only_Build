@@ -7,6 +7,9 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 
 const SITE='https://www.haneencarenetwork.com';
 const allowed=new Set([SITE,'https://haneencarenetwork.com','http://localhost:3000','http://localhost:5173']);
+// The disposable stack configures its exact loopback frontend origin.
+const localAppOrigin=Deno.env.get('APP_URL')??'';
+if(/^http:\/\/(?:localhost|127\.0\.0\.1):[0-9]+$/.test(localAppOrigin))allowed.add(localAppOrigin);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function headers(origin:string|null) {
@@ -66,20 +69,19 @@ serve(async(req:Request)=>{
     const admin=createClient(url,secret,{auth:{autoRefreshToken:false,persistSession:false}});
     // Read-only preflight; authoritative locks and capacity checks are in
     // the service-role-only hcn_director_enroll_patient() transaction.
-    const [lic,org,existing]=await Promise.all([
-      admin.from('organization_licenses').select('status,license_number,covered_patient_capacity')
-        .eq('organization_id',organizationId).maybeSingle(),
-      admin.from('organizations').select('id,package_type')
-        .eq('id',organizationId).maybeSingle(),
+    const [capacity,existing]=await Promise.all([
+      admin.rpc('hcn_director_patient_capacity_preflight',{p_org_id:organizationId}),
       admin.from('profiles').select('id,role').ilike('email',email).maybeSingle(),
     ]);
-    if(lic.error||org.error||existing.error)return result(origin,503,{error:'Could not verify patient enrollment prerequisites'});
-    if(!org.data||org.data.package_type!=='integrated_care'||!lic.data||
-      lic.data.status!=='active'||!lic.data.license_number){
+    if(capacity.error||existing.error)return result(origin,503,{error:'Could not verify patient enrollment prerequisites'});
+    if(capacity.data==='inactive'){
       return result(origin,403,{error:'An active Integrated Care organization license is required'});
     }
-    if(lic.data.covered_patient_capacity===null||lic.data.covered_patient_capacity<1){
+    if(capacity.data==='unconfigured'){
       return result(origin,409,{error:'Patient capacity is not configured on the organization license'});
+    }
+    if(capacity.data!=='available'&&capacity.data!=='full'){
+      return result(origin,503,{error:'Could not verify patient enrollment capacity'});
     }
     if(existing.data){
       const {data:coverage}=await admin.from('covered_patient_memberships')
@@ -92,6 +94,10 @@ serve(async(req:Request)=>{
       return result(origin,409,{
         error:'That email already belongs to an account. Existing identities require a separate reviewed enrollment; no account was changed.',
       });
+    }
+
+    if(capacity.data==='full'){
+      return result(origin,409,{error:'The organization has reached its licensed patient capacity'});
     }
 
     const {data:invited,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{

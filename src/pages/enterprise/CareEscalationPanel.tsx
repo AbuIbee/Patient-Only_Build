@@ -8,9 +8,10 @@ import {
 
 type Role='caregiver'|'director'|'clinical';
 export default function CareEscalationPanel({
-  orgId,role,patients=[],
+  orgId,role,patients=[],focusedEscalationId,
 }:{
   orgId:string;role:Role;patients?:{id:string;name:string}[];
+  focusedEscalationId?:string|null;
 }) {
   const [cases,setCases]=useState<CareEscalation[]>([]);
   const [error,setError]=useState<string|null>(null);
@@ -29,6 +30,12 @@ export default function CareEscalationPanel({
     }finally{setLoading(false);}
   },[orgId]);
   useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{
+    if(loading||!focusedEscalationId||!cases.some(c=>c.id===focusedEscalationId))return;
+    const element=document.getElementById('hcn-escalation-'+focusedEscalationId);
+    element?.scrollIntoView({block:'center',behavior:'smooth'});
+    element?.focus({preventScroll:true});
+  },[loading,cases,focusedEscalationId]);
   const submit=async()=>{
     if(busy||!patientId||reason.trim().length<10)return;
     setBusy(true);
@@ -96,7 +103,8 @@ export default function CareEscalationPanel({
           const canDirectorReview=role==='director'&&item.status==='director_pending';
           const canClinicianReview=role==='clinical'&&item.status==='clinical_review_requested';
           const canDirectorClose=role==='director'&&item.status==='clinical_reviewed';
-          return <li key={item.id} className="rounded-xl border border-ent-line p-3 space-y-2">
+          return <li key={item.id} id={'hcn-escalation-'+item.id} tabIndex={-1}
+            className={`rounded-xl border p-3 space-y-2 focus-visible:outline-2 focus-visible:outline-ent-bronze ${focusedEscalationId===item.id?'border-ent-bronze bg-ent-pale':'border-ent-line'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className="text-sm text-ent-ink">{patients.find(p=>p.id===item.patientId)?.name??'Assigned patient'}</strong>
               <span className="text-xs font-semibold capitalize text-ent-bronze">{item.urgency} · {item.status.replaceAll('_',' ')}</span>

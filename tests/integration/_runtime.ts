@@ -195,10 +195,13 @@ COMMIT;`;
     ],
     { stdio: ['pipe', 'pipe', 'pipe'] },
   );
-  proc.stdin.write(statement);
-  proc.stdin.end();
   let stderrBuf = '';
   proc.stderr.on('data', (d) => (stderrBuf += d));
+  // Revoke can return after psql has already closed. Subscribe before
+  // sending the transaction so a fast close cannot be missed.
+  const closed = new Promise<number | null>((resolve) => proc.once('close', resolve));
+  proc.stdin.write(statement);
+  proc.stdin.end();
   return {
     waitForSleep: async (timeoutMs: number) => {
       const deadline = Date.now() + timeoutMs;
@@ -213,7 +216,10 @@ COMMIT;`;
       }
       throw new Error('No synchronized acceptance pause observed within ' + timeoutMs + 'ms');
     },
-    waitForExit: () => new Promise<void>((resolve) => proc.on('close', () => resolve())),
+    waitForExit: async () => {
+      const code = await closed;
+      if (code !== 0) throw new Error('Race transaction did not commit: ' + stderrBuf);
+    },
     stderr: () => stderrBuf,
   };
 }

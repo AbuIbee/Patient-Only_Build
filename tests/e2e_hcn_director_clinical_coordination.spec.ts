@@ -58,7 +58,7 @@ async function cleanup(orgId: string, patientId: string, directorId: string) {
   await authDeleteUser(directorId);
 }
 
-test('a real signed-in Director can open Clinical Coordination, add a provider, and create a request', async ({ page }) => {
+test('a real signed-in Director can open Clinical Coordination, add a provider, and create a request', async ({ page }, testInfo) => {
   test.skip(!ready, 'Requires an explicitly configured disposable stack + frontend target');
   const ctx = await seedDirectorWithPatient('nav');
   try {
@@ -71,15 +71,92 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await expect(directorNav.getByRole('button', { name: 'Clinical Coordination' })).toBeVisible({ timeout: 20000 });
     await directorNav.getByRole('button', { name: 'Clinical Coordination' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Clinical Coordination' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Clinical Coordination', exact: true })).toBeVisible({ timeout: 15000 });
+
+    // Guide acceptance: real Director session; no mocked navigation or persistence.
+    const guide = page.locator('#hcn-clinical-guide');
+    await expect(guide).toBeVisible();
+    await expect(guide.getByRole('button', { name: /^\d\. / })).toHaveCount(6);
+    await guide.getByRole('button', { name: /^5\. Review/ }).click();
+    await expect(guide).toContainText('Director role alone does not confer clinical approval authority');
+    await page.getByRole('button', { name: 'Collapse guide' }).click();
+    await expect(guide).toHaveCount(0);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const navAfterReload = page.getByRole('navigation', { name: 'ADMIN OFFICE navigation' });
+    await expect(navAfterReload.getByRole('button', { name: 'Clinical Coordination' })).toBeVisible({ timeout: 20000 });
+    await navAfterReload.getByRole('button', { name: 'Clinical Coordination' }).click();
+    await expect(page.getByRole('button', { name: 'Expand guide' })).toBeVisible();
+    await page.getByRole('button', { name: 'Expand guide' }).click();
+    await expect(guide).toBeVisible();
+    const helpTrigger = page.getByRole('button', { name: 'Help & instructions' });
+    await helpTrigger.click();
+    const helpDialog = page.getByRole('dialog', { name: 'Clinical Coordination Help' });
+    await expect(helpDialog).toContainText('Do not wait for an electronic response');
+    await expect(helpDialog.getByRole('button', { name: 'Close help' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(helpDialog.locator('summary').last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(helpDialog.getByRole('button', { name: 'Close help' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(helpDialog).toHaveCount(0);
+    await expect(helpTrigger).toBeFocused();
+    const workspace = page.getByRole('navigation', { name: 'Clinical Coordination workspace' });
+    await expect(workspace.getByRole('button')).toHaveCount(7);
+    const overview = page.getByRole('region', { name: 'Clinical Coordination Overview' });
+    await expect(overview.getByRole('button')).toHaveCount(6);
+    // CC-03: all six operational metrics must have real numeric values.
+    for (const label of ['Open tasks', 'Overdue tasks', 'Documents to review', 'Clinical approvals', 'Overdue requests', 'Active care coordination plans']) {
+      const counter = overview.getByRole('button').filter({ hasText: label }).locator('span').first();
+      await expect(counter, 'Metric ' + label + ' must load').toHaveText(/^[0-9]+$/);
+    }
+    // CC-04: every workspace destination must activate a visible panel.
+    const tabs = [
+      ['Provider Directory', '#hcn-clinical-directory'],
+      ['Clinical Requests', '#hcn-clinical-requests'],
+      ['Conversations', '#hcn-clinical-conversations'],
+      ['Review & Approvals', '[aria-label="Document review and clinical approvals"]'],
+      ['Care Plans & Tasks', '#hcn-clinical-plans'],
+      ['Performance', '[aria-label="Provider response performance"]'],
+      ['Event History', '[aria-label="Clinical event history"]'],
+    ] as const;
+    for (const [label, selector] of tabs) {
+      const button = workspace.getByRole('button', { name: label, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator(selector), 'Panel for ' + label).toBeVisible();
+    }
+    await page.getByRole('button', { name: /^Provider conversations Read responses/ }).click();
+    await expect(page.getByRole('region', { name: 'Provider conversations', exact: true })).toBeVisible();
+    await expect(workspace.getByRole('button', { name: 'Conversations', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await workspace.getByRole('button', { name: 'Care Plans & Tasks', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Coordination Plans', exact: true })).toBeVisible();
+    await workspace.getByRole('button', { name: 'Performance', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Provider response performance' })).toBeVisible();
+    await workspace.getByRole('button', { name: 'Provider Directory', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory' })).toBeVisible();
+    await guide.getByRole('button', { name: /^1\. Add/ }).click();
+    await guide.getByRole('button', { name: 'Go to this step' }).click();
+    await expect(page.getByPlaceholder('Provider or practice name')).toBeVisible();
+    await page.getByRole('button', { name: 'Close form' }).click();
 
     // Add a provider through the real form.
-    await page.getByRole('button', { name: /add provider/i }).click();
+    await page.locator('#hcn-clinical-directory').getByRole('button', { name: /add provider/i }).click();
     await page.getByPlaceholder('Provider or practice name').fill('Dr. E2E Director Flow');
     await page.getByPlaceholder('Secure contact email (used for external access, optional)').fill(`e2e-dirclin-provider-${Date.now()}@example-clinic.test`);
     await page.getByRole('button', { name: /^save provider$/i }).click();
     // Target visible provider-directory row, not an <option> in the separate conversation selector.
     await expect(page.locator('span').filter({ hasText: /^Dr\. E2E Director Flow \(/ })).toBeVisible({ timeout: 15000 });
+
+    // Associate through the dedicated Quick Action and verify the persisted relationship.
+    await page.getByRole('button', { name: /^Associate a patient/ }).click();
+    const association = page.locator('[aria-label="Associate a patient"]');
+    await expect(association).toBeVisible();
+    await association.getByLabel('Healthcare provider').selectOption({ label: 'Dr. E2E Director Flow' });
+    await association.getByLabel('Patient').selectOption({ index: 1 });
+    await association.getByRole('button', { name: 'Save association' }).click();
+    await expect(page.getByLabel('Associated patients for Dr. E2E Director Flow')).toContainText('E2E DirClin Patient nav');
+    await association.getByRole('button', { name: 'Close association form' }).click();
+    await workspace.getByRole('button', { name: 'Clinical Requests', exact: true }).click();
 
     // Create a clinical request through the real form. The Clinical
     // Requests section's own patient/provider selects appear earlier
@@ -116,7 +193,7 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     const activity = page.getByRole('region', { name: 'Clinical activity summary' });
     await expect(activity).toContainText('Provider response received');
     await expect(activity).not.toContainText('recipient verified');
-    await expect(page.getByText('Event history', { exact: true })).toHaveCount(0);
+    await expect(activity.getByText('Event history', { exact: true })).toHaveCount(0);
 
     const uploadInput=page.locator('section[aria-label="Clinical Coordination"] input[type="file"]');
     await uploadInput.setInputFiles({
@@ -135,6 +212,62 @@ test('a real signed-in Director can open Clinical Coordination, add a provider, 
     await expect(page.getByText(/accepted/i).last()).toBeVisible({timeout:15000});
     const accepted=sql("SELECT review_status FROM hcn_clinical_documents WHERE patient_id='" + ctx.patientId + "' ORDER BY created_at DESC LIMIT 1;");
     expect(accepted).toBe('accepted');
+    // The queue must include documents even when no request links them.
+    const standaloneId = sql("INSERT INTO hcn_clinical_documents (organization_id,patient_id,category,classification,original_filename,mime_type,file_size_bytes,storage_path,review_status,uploaded_by) VALUES ('"+ctx.orgId+"','"+ctx.patientId+"','other_clinical_attachment','general_care_coordination','synthetic-standalone.pdf','application/pdf',1,'"+ctx.orgId+"/synthetic-standalone.pdf','received_unreviewed','"+ctx.directorId+"') RETURNING id;");
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await overview.getByRole('button', { name: /Documents to review/ }).click();
+    const queue = page.getByRole('region', { name: 'Document review and clinical approvals' });
+    await queue.getByRole('button', { name: 'Administrative review', exact: true }).click();
+    const standalone = queue.getByRole('listitem').filter({ hasText: 'synthetic-standalone.pdf' });
+    await expect(standalone).toBeVisible({ timeout: 15000 });
+    const attention = page.getByRole('region', { name: 'Needs Your Attention' });
+    await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toBeVisible();
+    // CC-03: the overview and attention widgets must match the actual queue state.
+    await expect(overview.getByRole('button').filter({ hasText: 'Documents to review' }).locator('span').first()).toHaveText('1');
+    await expect(overview.getByRole('button').filter({ hasText: 'Clinical approvals' }).locator('span').first()).toHaveText('0');
+    await standalone.getByRole('button', { name: 'Forward for clinical review', exact: true }).click();
+    await expect(standalone).toHaveCount(0);
+    await queue.getByRole('button', { name: 'Clinical approval', exact: true }).click();
+    await expect(standalone).toBeVisible();
+    await expect(attention.getByRole('heading', { name: '1 · Clinical approvals required', exact: true })).toBeVisible();
+    await expect(attention.getByRole('heading', { name: '1 · Documents awaiting review', exact: true })).toHaveCount(0);
+    await expect(overview.getByRole('button').filter({ hasText: 'Documents to review' }).locator('span').first()).toHaveText('0');
+    await expect(overview.getByRole('button').filter({ hasText: 'Clinical approvals' }).locator('span').first()).toHaveText('1');
+    await expect(standalone.getByRole('button', { name: /clinically approve/i })).toHaveCount(0);
+    expect(sql("SELECT review_status FROM hcn_clinical_documents WHERE id='"+standaloneId+"';")).toBe('forwarded_for_clinical_review');
+    await workspace.getByRole('button', { name: 'Event History', exact: true }).click();
+    const history = page.getByRole('region', { name: 'Clinical event history' });
+    await expect(history).toBeVisible();
+    await history.getByLabel('Clinical request').selectOption(createdRequestId);
+    await expect(history.getByRole('list', { name: 'Request activity summary' })).toContainText('Provider response received');
+    await expect(history.getByRole('list', { name: 'Request activity summary' })).not.toContainText('recipient verified');
+    await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
+    // Check the actual workspace for horizontal overflow at supported widths.
+    for (const width of [1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(queue).toBeVisible();
+      const bounds = await queue.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      expect(bounds.scroll, 'Review queue overflow at '+width+'px').toBeLessThanOrEqual(bounds.client + 1);
+      const fullPanel = await page.locator('section[aria-label="Clinical Coordination"]').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      expect(fullPanel.scroll).toBeLessThanOrEqual(fullPanel.client + 1);
+      await testInfo.attach('clinical-review-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
+      const keyboardTab = workspace.getByRole('button', { name: 'Provider Directory', exact: true });
+      await keyboardTab.focus();
+      await page.keyboard.press('Enter');
+      await expect(keyboardTab).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('heading', { name: 'Healthcare Provider Directory', exact: true })).toBeVisible();
+      await testInfo.attach('clinical-directory-'+width+'px', { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' });
+      for (const [label, target] of tabs) {
+        await workspace.getByRole('button', { name: label, exact: true }).click();
+        await expect(page.locator(target)).toBeVisible();
+        await testInfo.attach('clinical-tab-' + label.replaceAll(' ', '-') + '-' + width, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        });
+      }
+      await workspace.getByRole('button', { name: 'Review & Approvals', exact: true }).click();
+    }
+
 
   } finally {
     await cleanup(ctx.orgId, ctx.patientId, ctx.directorId);

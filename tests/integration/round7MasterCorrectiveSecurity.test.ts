@@ -76,8 +76,28 @@ afterAll(async () => {
   // leftover row from a prior run's aborted/failed teardown.
   // New care-operations records intentionally use restrictive patient FKs for audit
   // integrity. Delete only this synthetic test patient's dependent records first.
-  sql(`DELETE FROM public.hcn_previsit_acknowledgments WHERE patient_id='${ids.patientA}';
-       DELETE FROM public.hcn_care_escalations WHERE patient_id='${ids.patientA}';`);
+  // Remove only fictional audit children before patient deletion cascades
+  // its visits. Production audit objects retain restrictive FK semantics.
+  sql(`
+    DELETE FROM public.hcn_visit_task_receipt_events WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_visit_task_receipts WHERE visit_task_id IN
+      (SELECT id FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_visit_required_tasks WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_checkout_exception_events WHERE exception_id IN
+      (SELECT id FROM public.hcn_checkout_exceptions WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_checkout_exceptions WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_caregiver_visit_problem_events WHERE problem_id IN
+      (SELECT id FROM public.hcn_caregiver_visit_problems WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_caregiver_visit_problems WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_caregiver_schedule_change_receipts WHERE change_id IN
+      (SELECT id FROM public.hcn_caregiver_schedule_changes WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_caregiver_schedule_changes WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_checkin_review_versions WHERE visit_id IN
+      (SELECT id FROM public.caregiver_visits WHERE patient_id='${ids.patientA}');
+    DELETE FROM public.hcn_previsit_acknowledgments WHERE patient_id='${ids.patientA}';
+    DELETE FROM public.hcn_care_escalations WHERE patient_id='${ids.patientA}';
+  `);
   sql(`DELETE FROM public.patients WHERE id='${ids.patientA}';`);
   sql(`DELETE FROM organizations WHERE id='${ORG}';`);
   for (const id of Object.values(ids)) await authDeleteUser(id);
@@ -141,37 +161,116 @@ describe('SEC-02 — revoked staff cannot amend notes or start/end visits for a 
     expect(startStatus).toBeGreaterThanOrEqual(400);
 
     sql(`UPDATE public.staff_patient_assignments SET is_active=true WHERE user_id='${ids.caregiverA}' AND patient_id='${ids.patientA}';`);
-    // HCN pre-visit safety gate: assignment restoration alone is not enough.
-    // Acknowledgment is independently required for a legitimate visit start.
-    const [beforeReviewStatus] = await rpc('start_caregiver_visit', { p_visit_id: visitId }, tok.caregiverA);
-    expect(beforeReviewStatus).toBeGreaterThanOrEqual(400);
-    const [ackStatus] = await rpc('hcn_acknowledge_previsit', {
+    // Corrected workflow: check in FIRST, then review and acknowledge the
+    // actual patient information. Premature acknowledgment is forbidden.
+    const [beforeCheckinReceipt] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:'00000000000000000000000000000000',
       p_visit_id: visitId,
       p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    }, tok.caregiverA);
+    expect(beforeCheckinReceipt).toBeGreaterThanOrEqual(400);
+    const [resumedStartStatus] = await rpc('start_caregiver_visit', { p_visit_id: visitId }, tok.caregiverA);
+    expect(resumedStartStatus).toBe(200);
+    const [currentReviewStatus,currentReview]=await rpc('hcn_get_checkin_review',{
+      p_visit_id:visitId,
+    },tok.caregiverA);
+    expect(currentReviewStatus).toBe(200);
+    const [ackStatus] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:(currentReview as {reviewToken:string}).reviewToken,
+      p_visit_id: visitId,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
       p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
     }, tok.caregiverA);
     expect(ackStatus).toBe(200);
-    const [resumedStartStatus] = await rpc('start_caregiver_visit', { p_visit_id: visitId }, tok.caregiverA);
-    expect(resumedStartStatus).toBe(200);
 
     sql(`UPDATE public.staff_patient_assignments SET is_active=false WHERE user_id='${ids.caregiverA}' AND patient_id='${ids.patientA}';`);
-    const [endStatus] = await rpc('end_caregiver_visit', { p_visit_id: visitId, p_visit_notes: 'end after revocation' }, tok.caregiverA);
+    const [endStatus] = await rpc('end_caregiver_visit', {
+      p_visit_id: visitId, p_visit_notes: 'end after revocation',
+      p_actual_end: sql(`SELECT actual_start::text FROM public.caregiver_visits WHERE id='${visitId}';`),
+    }, tok.caregiverA);
     // Before migration 076: this was 200 (DEFECT-VISIT-END-AFTER-REVOCATION).
     expect(endStatus).toBeGreaterThanOrEqual(400);
     sql(`UPDATE public.staff_patient_assignments SET is_active=true WHERE user_id='${ids.caregiverA}' AND patient_id='${ids.patientA}';`);
   }, 20000);
 });
 
-describe('FUNC-01 — a visit cannot be completed without real visit notes', () => {
-  it('rejects empty/whitespace-only notes and accepts real ones', async () => {
+describe('FUNC-01 — visit completion requires notes and a manually submitted departure', () => {
+  it('rejects missing or invalid inputs and records the authorized caregiver’s exact departure time', async () => {
     const visitId = sql(
       `SELECT id FROM public.caregiver_visits WHERE patient_id='${ids.patientA}' AND caregiver_id='${ids.caregiverA}' AND status='in_progress' LIMIT 1;`,
     );
-    const [emptyStatus] = await rpc('end_caregiver_visit', { p_visit_id: visitId, p_visit_notes: '   ' }, tok.caregiverA);
-    // Before migration 076: visit_notes could be NULL and the visit still completed (DEFECT-VISIT-NOTES-NOT-REQUIRED).
-    expect(emptyStatus).toBeGreaterThanOrEqual(400);
-    const [realStatus] = await rpc('end_caregiver_visit', { p_visit_id: visitId, p_visit_notes: 'Real visit notes recorded' }, tok.caregiverA);
+    const actualStart = sql(`SELECT actual_start::text FROM public.caregiver_visits WHERE id='${visitId}';`);
+    const args = {
+      p_visit_id: visitId, p_visit_notes: 'Real visit notes recorded', p_actual_end: actualStart,
+      p_checklist: { medication: 'completed', bloodPressure: 'not_applicable', meal: 'not_completed' },
+    };
+
+    const [emptyNotesStatus] = await rpc('end_caregiver_visit', { ...args, p_visit_notes: '   ' }, tok.caregiverA);
+    expect(emptyNotesStatus).toBeGreaterThanOrEqual(400);
+    const [noDepartureStatus, noDeparture] = await rpc('end_caregiver_visit', {
+      p_visit_id: visitId, p_visit_notes: args.p_visit_notes,
+    }, tok.caregiverA);
+    expect(noDepartureStatus).toBe(400);
+    expect(noDeparture).toMatchObject({ message: 'Enter the actual departure date and time to check out' });
+
+    const [noChecklistStatus, noChecklist] = await rpc('end_caregiver_visit', {
+      p_visit_id: visitId, p_visit_notes: args.p_visit_notes, p_actual_end: actualStart, p_checklist: null,
+    }, tok.caregiverA);
+    expect(noChecklistStatus).toBe(400);
+    expect(noChecklist).toMatchObject({ message: 'Complete every required visit checklist item before checkout' });
+
+    const [nullItemStatus, nullItem] = await rpc('end_caregiver_visit', {
+      ...args, p_checklist: { ...args.p_checklist, medication: null },
+    }, tok.caregiverA);
+    expect(nullItemStatus).toBeGreaterThanOrEqual(400);
+    expect(nullItem).toMatchObject({ message: 'Complete every required visit checklist item before checkout' });
+
+    const [partialChecklistStatus] = await rpc('end_caregiver_visit', {
+      ...args, p_checklist: { medication: 'completed', meal: 'not_completed' },
+    }, tok.caregiverA);
+    expect(partialChecklistStatus).toBe(400);
+
+    for (const departure of [
+      sql(`SELECT (actual_start - interval '1 second')::text FROM public.caregiver_visits WHERE id='${visitId}';`),
+      sql("SELECT (now() + interval '1 hour')::text;"),
+      'infinity',
+    ]) {
+      const [status] = await rpc('end_caregiver_visit', { ...args, p_actual_end: departure }, tok.caregiverA);
+      expect(status).toBe(400);
+    }
+    const [directorStatus] = await rpc('end_caregiver_visit', args, tok.directorA);
+    expect(directorStatus).toBe(403);
+    expect(sql(`SELECT status FROM public.caregiver_visits WHERE id='${visitId}' AND actual_end IS NULL;`)).toBe('in_progress');
+
+    // After check-in, explicitly acknowledge current patient updates. A direct
+    // checkout without this receipt must fail; the client cannot fake it.
+    // SEC-02 already acknowledged this exact visit to exercise revocation.
+    // Clear ONLY its fictional receipt to test the checkout guard's real
+    // missing-ack condition rather than testing an already reviewed visit.
+    sql(`DELETE FROM public.hcn_checkin_review_versions WHERE visit_id='${visitId}';
+      DELETE FROM public.hcn_previsit_acknowledgments WHERE visit_id='${visitId}';`);
+    const [unreviewedStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
+    expect(unreviewedStatus).toBeGreaterThanOrEqual(400);
+    const [checkoutReviewStatus,checkoutReview]=await rpc('hcn_get_checkin_review',{
+      p_visit_id:visitId,
+    },tok.caregiverA);
+    expect(checkoutReviewStatus).toBe(200);
+    const [reviewedStatus] = await rpc('hcn_acknowledge_checkin_review', {
+      p_review_token:(checkoutReview as {reviewToken:string}).reviewToken,
+      p_visit_id: visitId,
+      p_sections: ['patient_updates','care_plan','medications','healthcare_contacts','handoffs'],
+      p_handoff_ids: [],
+      p_attestation: 'I reviewed the available records and understand that this acknowledgment does not authorize clinical decisions.',
+    }, tok.caregiverA);
+    expect(reviewedStatus).toBe(200);
+    const [realStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
     expect(realStatus).toBe(200);
+    expect(sql(`SELECT status FROM public.caregiver_visits WHERE id='${visitId}' AND actual_end=actual_start;`)).toBe('completed');
+    const [retryStatus] = await rpc('end_caregiver_visit', args, tok.caregiverA);
+    expect(retryStatus).toBe(400);
   });
 });
 
