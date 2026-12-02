@@ -1,5 +1,6 @@
 // Fictional applicants on the disposable CI stack. Auth confirmation is a
 // fixture. The application, agreement handoff and signatures use the UI.
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { authSignUp, sql } from './integration/_runtime';
 import { requireE2eEnv } from './_e2eTargetValidation';
@@ -9,12 +10,12 @@ const password = 'HcnTierBrowser9!';
 const tiers = [
   { name: 'Essential', slots: 0, patients: 12, monthly: '$250.00' },
   { name: 'Plus', slots: 1, patients: 22, monthly: '$306.00' },
-  { name: 'Complete', slots: 3, patients: 62, monthly: '$590.00' },
+  { name: 'Complete', slots: 3, patients: 15, monthly: '$250.00' },
 ];
 
 for (const tier of tiers) {
   test(`${tier.name} applicant reaches Director access after both agreements with deferred billing`, async ({ page }) => {
-    test.setTimeout(90000);
+    test.setTimeout(150000);
     const stamp = Date.now();
     const email = `hcn-tier-${tier.name.toLowerCase()}-${stamp}@local.test`;
     const applicant = 'Synthetic Agency Applicant';
@@ -33,7 +34,7 @@ for (const tier of tiers) {
     const identityName = page.getByLabel('Legal Name *', { exact: true });
     await expect(identityName.or(page.getByRole('heading', { name: 'Choose your license tier' }))).toBeVisible();
     if (await identityName.isVisible()) {
-      await identityEmail.fill(email);
+      if (!await identityEmail.inputValue()) await identityEmail.fill(email);
       await identityName.fill(applicant);
     }
     await page.getByRole('button', { name: new RegExp('^' + tier.name + '\\b') }).click();
@@ -102,5 +103,45 @@ for (const tier of tiers) {
     expect(sql(`SELECT provider_payment_confirmed FROM hcn_deferred_billing_activations WHERE application_id=(SELECT id ${application});`))
       .toBe('f');
     expect(sql(`SELECT count(*) FROM enterprise_billing_accounts WHERE quote_id=${quote};`)).toBe('0');
+
+    if (tier.name === 'Complete') {
+      expect(sql(`SELECT covered_patient_capacity IS NULL FROM organization_licenses WHERE organization_id=${org}`)).toBe('t');
+      const caregiver = await authSignUp(`census-caregiver-${stamp}@local.test`, password);
+      sql(`INSERT INTO organization_memberships (organization_id,user_id,org_role,status)
+        VALUES (${org},'${caregiver}','caregiver','active')`);
+      const navigateToEnrollment = async () => {
+        const navigation = page.getByRole('navigation', { name: 'ADMIN OFFICE navigation' });
+        await navigation.getByRole('button', { name: 'Patient Management', exact: true }).click();
+      };
+      await navigateToEnrollment();
+      const enrollment = page.getByRole('region', { name: 'Create enterprise patient account' });
+      for (const patientNumber of [1, 16]) {
+        if (patientNumber === 16) {
+          // Seed the intervening census via the same authoritative RPC,
+          // without sending fourteen emails from the disposable Auth server.
+          const census = Array.from({ length: 14 }, () => randomUUID());
+          sql(`INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
+             ${census.map(id => `('${id}','${id}@local.test','{"role":"patient"}')`).join(',')};
+             SELECT hcn_director_enroll_patient(${org},id,'${userId}','Synthetic','Census',NULL)
+             FROM unnest(ARRAY[${census.map(id => `'${id}'::uuid`).join(',')}]) AS seed(id);`);
+        }
+        const patientEmail = `census-patient-${stamp}-${patientNumber}@local.test`;
+        await enrollment.getByLabel('Patient first name *').fill('Synthetic');
+        await enrollment.getByLabel('Patient last name *').fill(`Census ${patientNumber}`);
+        await enrollment.getByLabel('Patient email *').fill(patientEmail);
+        await enrollment.getByLabel('Assign to a specific caregiver (optional)').selectOption(caregiver);
+        const response = page.waitForResponse(r => r.url().endsWith('/hcn-director-create-patient') && r.request().method() === 'POST');
+        await enrollment.getByRole('button', { name: 'Create Patient Account' }).click();
+        expect((await response).status()).toBe(200);
+        await expect(enrollment.getByLabel('Patient email *')).toHaveValue('');
+        await page.reload();
+        await navigateToEnrollment();
+        await expect(page.getByText(`Synthetic Census ${patientNumber}`, { exact: true }).first()).toBeVisible();
+        expect(sql(`SELECT count(*) FROM staff_patient_assignments s JOIN profiles p ON p.id=s.patient_id
+          WHERE s.organization_id=${org} AND s.user_id='${caregiver}' AND s.is_active AND p.email='${patientEmail}'`)).toBe('1');
+      }
+      expect(sql(`SELECT count(*), calculate_monthly_patient_fee_cents(count(*)::integer)
+        FROM covered_patient_memberships WHERE organization_id=${org} AND status='active'`)).toBe('16|25800');
+    }
   });
 }
