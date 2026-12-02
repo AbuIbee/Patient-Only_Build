@@ -173,7 +173,7 @@ jobs:
           export MMA_E2E_FRONTEND_BASE=http://127.0.0.1:5280
           export MMA_E2E_API_BASE="$MMA_TEST_API_BASE"
           export MMA_E2E_DB_CONTAINER="$MMA_TEST_DB_CONTAINER"
-          npx playwright test --project=chromium --workers=1 tests/e2e_five_office_navigation_acceptance.spec.ts -g 'Enterprise Patient office' --reporter=line
+          npx playwright test --project=chromium --workers=1 tests/e2e_five_office_navigation_acceptance.spec.ts -g 'Enterprise Patient office' --reporter=line --output=test-results/patient-navigation
       - name: Reject missing, skipped, failed or flaky mandatory browser evidence
         run: |
           node --input-type=module <<'NODE'
