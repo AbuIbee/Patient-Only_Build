@@ -11,7 +11,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Loader2, Building2, Check, X } from 'lucide-react';
 import { useApp } from '@/store/useApp';
 import {
-  getMyOrganizations, getMyPendingOrgInvites, respondToOrgInvite,
+  getMyOrganizations, isDirectorOrgRole, getMyPendingOrgInvites, respondToOrgInvite,
   type MyOrganization, type PendingOrgInvite,
 } from '@/services/organizationService';
 import {
@@ -208,7 +208,7 @@ export default function EnterpriseDashboardRouter({ businessWorkspace = false }:
     return <div className="min-h-screen flex items-center justify-center bg-warm-ivory"><Loader2 className="w-8 h-8 animate-spin text-warm-bronze" /></div>;
   }
 
-  const director = orgs.find((o) => o.orgRole === 'director');
+  const director = orgs.find((o) => o.orgRole === 'director') ?? orgs.find((o) => isDirectorOrgRole(o.orgRole));
   const therapist = orgs.find((o) => o.orgRole === 'therapist');
   const medical = orgs.find((o) => o.orgRole === 'medical_professional');
   const hasCaregiverOrgRole = orgs.some((o) => o.orgRole === 'caregiver');

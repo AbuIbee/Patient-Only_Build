@@ -71,6 +71,7 @@ interface ProfessionalApplicationRow {
 }
 
 const ROLE_LABELS: Record<OrgRole, string> = {
+  co_director: 'Co-Director',
   director: 'Director',
   caregiver: 'Caregiver',
   therapist: 'Therapist',
@@ -633,6 +634,7 @@ function StaffCard({ orgId, orgName, members, onChanged }: {
           <option value="therapist">Therapist</option>
           <option value="medical_professional">Medical Professional</option>
           <option value="billing_admin">Billing Administrator</option>
+          <option value="co_director">Co-Director</option>
         </select>
         <button type="button" onClick={() => { void invite(); }} disabled={inviting} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-ent-bronze hover:opacity-90 text-white text-sm font-semibold disabled:opacity-60 whitespace-nowrap">
           <UserPlus className="w-4 h-4" /> {inviting ? 'Processing…' : role === 'caregiver' ? 'Create Caregiver Account' : role==='therapist'||role==='medical_professional' ? 'Prepare Application Invite' : 'Invite'}

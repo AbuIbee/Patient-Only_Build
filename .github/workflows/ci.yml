@@ -158,6 +158,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/clinical-acceptance.json npx playwright test --project=chromium --reporter=html,json \
             tests/e2e_self_service_onboarding_ui.spec.ts \
             tests/e2e_patient_record_tabs.spec.ts \
+            tests/e2e_hcn_delegated_director.spec.ts \
             tests/e2e_hcn_coordination_plan_ui.spec.ts \
             tests/e2e_hcn_director_clinical_coordination.spec.ts \
             tests/e2e_hcn_caregiver_clinical_role_views.spec.ts \

@@ -15,7 +15,7 @@ import { useApp } from '@/store/useApp';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { Loader2, ShieldAlert, LogOut, Sparkles, KeyRound, ChevronDown, ChevronUp } from 'lucide-react';
-import { getMyOrganizations, getMyPendingOrgInvites, getMyLicenseBlockedMemberships, type MyOrganization, type PendingOrgInvite, type LicenseBlockedMembership } from '@/services/organizationService';
+import { getMyOrganizations, isDirectorOrgRole, getMyPendingOrgInvites, getMyLicenseBlockedMemberships, type MyOrganization, type PendingOrgInvite, type LicenseBlockedMembership } from '@/services/organizationService';
 import { getMyApplication, getMyApplicationDraft, type ProfessionalApplication } from '@/services/professionalApplicationService';
 import { redeemQuoteInvitation, quoteTermsFromDraft, type RedemptionOutcome, type RedeemedQuoteTerms } from '@/services/salesService';
 import DirectorApplicationWizard from './DirectorApplicationWizard';
@@ -256,7 +256,7 @@ const LICENSE_STATUS_COPY: Record<LicenseBlockedMembership['licenseStatus'], str
 };
 
 function LicenseRenewalRequiredState({ membership, onLogout }: { membership: LicenseBlockedMembership; onLogout: () => void }) {
-  const isDirector = membership.orgRole === 'director';
+  const isDirector = isDirectorOrgRole(membership.orgRole);
   return (
     <div className="min-h-screen bg-ent-bg flex flex-col">
       <header className="bg-ent-panel border-b border-ent-line px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -405,7 +405,7 @@ export default function ProfessionalOfficeResolver() {
     return <div className="min-h-screen flex items-center justify-center bg-ent-bg"><Loader2 className="w-8 h-8 animate-spin text-ent-forest" /></div>;
   }
 
-  const director = orgs.find((o) => o.orgRole === 'director');
+  const director = orgs.find((o) => o.orgRole === 'director') ?? orgs.find((o) => isDirectorOrgRole(o.orgRole));
   const therapist = orgs.find((o) => o.orgRole === 'therapist');
   const medical = orgs.find((o) => o.orgRole === 'medical_professional');
   const caregiver = orgs.find((o) => o.orgRole === 'caregiver');
