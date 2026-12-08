@@ -170,18 +170,19 @@ export default function ProfessionalLandingPage() {
                 <Workflow className="h-4 w-4 shrink-0" aria-hidden="true" /> One network. Five connected offices. Better-coordinated care.
               </p>
               <h1 className="font-serif text-[clamp(2.3rem,5.7vw,4.6rem)] font-bold leading-[1.08] tracking-tight">
-                Enterprise Care Coordination &amp; <span className="text-[#0a6b90]">Professional Care Management.</span>
+                Know who is providing care, who is receiving care, and <span className="text-[#0a6b90]">what needs your attention.</span>
               </h1>
               <p className="mt-6 max-w-xl text-[17px] font-semibold leading-[1.6] text-[#344d67] sm:text-xl">
-                One connected platform for caregivers, healthcare professionals, therapists, organizations, and the people they serve.
+                One connected platform for home care leaders, caregivers, patients and authorized healthcare professionals.
               </p>
               <p className="mt-3 max-w-xl text-[15px] leading-[1.7] text-[#536a82] sm:text-base">
-                Imagine running a care organization where every authorized professional has the relevant information they need, important care updates are not lost between departments, and leadership has visibility into how care is delivered. <strong className="text-[#081c3e]">That is the vision behind Haneen Care Network.</strong>
+                Organize care assignments, scheduled visits and important updates in one place. Start with one meaningful workflow, then expand at your organization’s pace. <strong className="text-[#081c3e]">Where Compassion Connects Care.</strong>
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <a href="/Professional/Register" className={primary}>Apply for an Organization <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
                 <a href="/Professional" className={secondary}>Professional Sign In <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
               </div>
+              <a href="#first-hour-of-value" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#075c7b] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Explore your first hour of value <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
               <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#34556b] sm:text-sm">
                 <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0b6689]" aria-hidden="true" /> Role-specific offices</span>
                 <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0b6689]" aria-hidden="true" /> Assigned-patient access</span>
@@ -215,6 +216,33 @@ export default function ProfessionalLandingPage() {
                   Office access requires the appropriate membership, patient authorization and license.
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="first-hour-of-value" aria-labelledby="first-hour-heading" className="scroll-mt-24 border-t border-[#d5e5ef] bg-white px-5 py-12 sm:px-7 sm:py-16">
+          <div className="mx-auto max-w-7xl">
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#08779d]">Haneen Guided Launch</p>
+            <h2 id="first-hour-heading" className="mt-3 font-serif text-3xl font-bold sm:text-4xl">Your first hour of value</h2>
+            <p className="mt-3 max-w-3xl text-base leading-relaxed text-[#536a82]">Start with one patient, one caregiver and one scheduled visit. See the assignment in your Director workspace before expanding to your entire organization.</p>
+            <ol className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { time: '0–15 minutes', title: 'Confirm your workspace', detail: 'Sign in as an authorized Director and confirm your organization and caregiver access.' },
+                { time: '15–35 minutes', title: 'Enroll your first patient', detail: 'Create the first authorized patient record and assign an eligible caregiver.' },
+                { time: '35–50 minutes', title: 'Schedule your first visit', detail: 'Create a visit for the assigned caregiver and verify the schedule.' },
+                { time: '50–60 minutes', title: 'See the care assignment', detail: 'Review the scheduled visit and caregiver assignment in your Director workspace.' },
+              ].map((step, index) => (
+                <li key={step.title} className="rounded-2xl border border-[#d3e7f0] bg-[#f5faff] p-5">
+                  <span className="text-xs font-bold text-[#075c7b]">Step {index + 1} · {step.time}</span>
+                  <h3 className="mt-2 text-lg font-bold">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#536a82]">{step.detail}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-5 max-w-3xl text-sm leading-relaxed text-[#536a82]">Illustrative guided-launch target, not a guarantee. Timing starts after application approval, required agreements, license activation, Director access and required patient permissions are in place. Do not enter patient information on this public page.</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="/Professional/Register" className={primary}>Apply for an Organization <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
+              <a href="/Professional/Admin" className={secondary}>Director Sign In <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
             </div>
           </div>
         </section>
