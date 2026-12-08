@@ -122,7 +122,21 @@ test('first-hour public entry and authenticated guided launch require verified m
     await expect(director.getByRole('heading', {name:/Know who is providing care/})).toBeVisible();
     await director.getByRole('link', {name:/Explore your first hour of value/}).click();
     await expect(director.getByRole('heading', {name:'Your first hour of value'})).toBeVisible();
-    expect(await director.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    for (const width of [320, 360, 390, 412, 540, 768]) {
+      await director.setViewportSize({width,height:844});
+      const layout = await director.evaluate(() => {
+        const hero = document.querySelector('main h1')!.getBoundingClientRect();
+        const firstHour = document.querySelector('#first-hour-heading')!.getBoundingClientRect();
+        const offices = document.querySelector('#offices h2')!.getBoundingClientRect();
+        const header = document.querySelector('header nav')!.getBoundingClientRect();
+        return {width: window.innerWidth, scroll: document.documentElement.scrollWidth,
+          hero: hero.left, firstHour: firstHour.left, offices: offices.left, headerRight: header.right};
+      });
+      expect(layout.scroll, 'page overflow at '+width).toBeLessThanOrEqual(layout.width);
+      expect(Math.abs(layout.hero-layout.firstHour), 'hero / guided launch alignment at '+width).toBeLessThanOrEqual(1);
+      expect(Math.abs(layout.hero-layout.offices), 'hero / offices alignment at '+width).toBeLessThanOrEqual(1);
+      expect(layout.headerRight, 'header controls at '+width).toBeLessThanOrEqual(layout.width);
+    }
     await expect(director.getByTestId('first-hour-guided-launch')).toHaveCount(0);
     await director.setViewportSize({width:1280,height:900});
     await director.goto(BASE+'/Professional/Admin', {waitUntil:'domcontentloaded'});
