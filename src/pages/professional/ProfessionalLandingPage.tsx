@@ -140,19 +140,19 @@ const secondary = 'inline-flex min-h-12 items-center justify-center gap-2 rounde
 
 export default function ProfessionalLandingPage() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#f5faff] font-sans text-[#081c3e]">
+    <div className="min-h-screen bg-[#f5faff] font-sans text-left text-[#081c3e]">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:p-3">Skip to content</a>
 
       <header className="sticky top-0 z-40 border-b border-[#d0e3f0] bg-white/95 shadow-sm backdrop-blur">
-        <div className="mx-auto flex min-h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-7">
+        <div className="mx-auto flex min-h-[72px] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-7">
           <a href="/" aria-label="Haneen Care Network home" className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6a036] bg-[#081c3e] font-serif text-[30px] font-bold text-[#f0c15d]">H</span>
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl border border-[#d6a036] bg-[#081c3e] font-serif text-[24px] sm:text-[30px] font-bold text-[#f0c15d]">H</span>
             <span className="min-w-0 leading-tight">
-              <span className="block font-serif text-lg font-bold tracking-[0.05em] sm:text-xl">HANEEN</span>
-              <span className="block text-[9px] font-bold uppercase tracking-[0.15em] text-[#08779d]">Care Network</span>
+              <span className="block font-serif text-sm font-bold tracking-[0.05em] sm:text-xl">HANEEN</span>
+              <span className="block text-[8px] font-bold uppercase tracking-[0.08em] sm:text-[9px] sm:tracking-[0.15em] text-[#08779d]">Care Network</span>
             </span>
           </a>
-          <nav aria-label="Primary navigation" className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <nav aria-label="Primary navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <a href="#offices" className="hidden text-sm font-semibold text-[#344d67] hover:text-[#0b6689] lg:inline">Five Offices</a>
             <a href="#how-it-works" className="hidden text-sm font-semibold text-[#344d67] hover:text-[#0b6689] lg:inline">How It Works</a>
             <a href="/Professional" className="inline-flex min-h-11 items-center rounded-lg border border-[#0b6689] px-3 py-2 text-center text-xs font-bold text-[#075c7b] hover:bg-[#e8f6fc] sm:px-4 sm:text-sm"><span className="sm:hidden">Sign In</span><span className="hidden sm:inline">Professional Sign In</span></a>
@@ -164,12 +164,12 @@ export default function ProfessionalLandingPage() {
       <main id="main-content">
         <section className="relative overflow-hidden bg-gradient-to-b from-[#ebf7ff] via-white to-[#f5faff]">
           <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-56 h-[560px] w-[560px] rounded-full border-[85px] border-[#a8dcf5]/25" />
-          <div className="relative mx-auto grid max-w-7xl gap-9 px-5 pb-12 pt-12 sm:px-7 sm:pb-16 sm:pt-16 lg:grid-cols-[1.06fr_0.94fr] lg:items-center lg:gap-14 lg:py-20">
-            <div className="max-w-[660px]">
-              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#c4e4f4] bg-white px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#075c7b] sm:px-4 sm:text-xs">
+          <div className="relative mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-7 px-4 pb-10 pt-8 sm:gap-9 sm:px-7 sm:pb-16 sm:pt-16 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-center lg:gap-14 lg:py-20">
+            <div className="w-full min-w-0 lg:max-w-[660px]">
+              <p className="mb-5 inline-flex max-w-full items-center gap-2 rounded-xl sm:rounded-full border border-[#c4e4f4] bg-white px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#075c7b] sm:px-4 sm:text-xs">
                 <Workflow className="h-4 w-4 shrink-0" aria-hidden="true" /> One network. Five connected offices. Better-coordinated care.
               </p>
-              <h1 className="font-serif text-[clamp(2.3rem,5.7vw,4.6rem)] font-bold leading-[1.08] tracking-tight">
+              <h1 className="font-serif text-[clamp(1.875rem,7.5vw,2.65rem)] sm:text-[clamp(2.65rem,5.7vw,4.6rem)] font-bold leading-[1.12] tracking-tight break-words">
                 Know who is providing care, who is receiving care, and <span className="text-[#0a6b90]">what needs your attention.</span>
               </h1>
               <p className="mt-6 max-w-xl text-[17px] font-semibold leading-[1.6] text-[#344d67] sm:text-xl">
@@ -183,14 +183,14 @@ export default function ProfessionalLandingPage() {
                 <a href="/Professional" className={secondary}>Professional Sign In <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>
               </div>
               <a href="#first-hour-of-value" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#075c7b] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Explore your first hour of value <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
-              <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#34556b] sm:text-sm">
+              <div className="mt-6 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-2 text-xs font-semibold text-[#34556b] sm:text-sm">
                 <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0b6689]" aria-hidden="true" /> Role-specific offices</span>
                 <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0b6689]" aria-hidden="true" /> Assigned-patient access</span>
                 <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0b6689]" aria-hidden="true" /> License-based controls</span>
               </div>
             </div>
 
-            <div className="mx-auto w-full max-w-[540px]">
+            <div className="w-full min-w-0 lg:mx-auto lg:max-w-[540px]">
               <div className="rounded-[26px] border border-[#b9dceb] bg-white p-4 shadow-[0_24px_68px_rgba(8,28,62,0.10)] sm:p-6">
                 <div className="mb-5 flex items-center justify-between gap-3">
                   <div>
@@ -220,12 +220,12 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="first-hour-of-value" aria-labelledby="first-hour-heading" className="scroll-mt-24 border-t border-[#d5e5ef] bg-white px-5 py-12 sm:px-7 sm:py-16">
+        <section id="first-hour-of-value" aria-labelledby="first-hour-heading" className="scroll-mt-24 border-t border-[#d5e5ef] bg-white px-4 py-10 sm:px-7 sm:py-16">
           <div className="mx-auto max-w-7xl">
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#08779d]">Haneen Guided Launch</p>
             <h2 id="first-hour-heading" className="mt-3 font-serif text-3xl font-bold sm:text-4xl">Your first hour of value</h2>
             <p className="mt-3 max-w-3xl text-base leading-relaxed text-[#536a82]">Start with one patient, one caregiver and one scheduled visit. See the assignment in your Director workspace before expanding to your entire organization.</p>
-            <ol className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="mt-7 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { time: '0–15 minutes', title: 'Confirm your workspace', detail: 'Sign in as an authorized Director and confirm your organization and caregiver access.' },
                 { time: '15–35 minutes', title: 'Enroll your first patient', detail: 'Create the first authorized patient record and assign an eligible caregiver.' },
@@ -247,8 +247,8 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section aria-label="Core platform value" className="border-y border-[#d5e5ef] bg-[#081c3e] px-5 py-6 text-white sm:px-7">
-          <div className="mx-auto grid max-w-7xl gap-5 sm:grid-cols-3 sm:gap-8">
+        <section aria-label="Core platform value" className="border-y border-[#d5e5ef] bg-[#081c3e] px-4 py-6 text-white sm:px-7">
+          <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-8">
             <div className="flex items-start gap-3"><Users className="mt-0.5 h-6 w-6 shrink-0 text-[#e8ba4c]" aria-hidden="true" /><div><p className="font-bold">One connected organization</p><p className="mt-1 text-sm text-[#c2d8e7]">People and care activities in context</p></div></div>
             <div className="flex items-start gap-3"><ClipboardCheck className="mt-0.5 h-6 w-6 shrink-0 text-[#e8ba4c]" aria-hidden="true" /><div><p className="font-bold">Workflows built for care</p><p className="mt-1 text-sm text-[#c2d8e7]">Plans, schedules and documentation</p></div></div>
             <div className="flex items-start gap-3"><LockKeyhole className="mt-0.5 h-6 w-6 shrink-0 text-[#e8ba4c]" aria-hidden="true" /><div><p className="font-bold">The right access for each role</p><p className="mt-1 text-sm text-[#c2d8e7]">Membership, license and patient scope</p></div></div>
@@ -256,8 +256,8 @@ export default function ProfessionalLandingPage() {
         </section>
 
 
-        <section id="what-haneen-does" className="scroll-mt-24 border-t border-[#d9e8f1] bg-white px-5 py-16 sm:px-7 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-16">
+        <section id="what-haneen-does" className="scroll-mt-24 border-t border-[#d9e8f1] bg-white px-4 py-10 sm:px-7 sm:py-24">
+          <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-16">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">The Haneen Difference</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">Care doesn't happen in isolation. Neither should your care management.</h2>
@@ -284,14 +284,14 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="offices" className="scroll-mt-24 bg-white px-5 py-16 sm:px-7 sm:py-24">
+        <section id="offices" className="scroll-mt-24 bg-white px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-[790px]">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">The Five Connected Offices</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">Five distinct environments. One connected care network.</h2>
               <p className="mt-4 text-base leading-relaxed text-[#536a82] sm:text-lg">Haneen is built around Administration, Caregivers, Medical Professionals, Therapists, and Patients. Each has an appropriately scoped professional workspace. These offices can support shared care responsibilities without erasing boundaries between organizational authority, clinical decisions, therapy responsibilities, and patient participation.</p>
             </div>
-            <div className="mt-9 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-9 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {offices.map(({ number, name, icon: Icon, href, benefit, detail, tags }) => (
                 <article key={number} className="group flex h-full flex-col rounded-2xl border border-[#d4e6f0] bg-[#f9fcff] p-6 transition-shadow hover:shadow-[0_10px_28px_rgba(8,28,62,0.08)]">
                   <div className="flex items-start justify-between">
@@ -302,7 +302,7 @@ export default function ProfessionalLandingPage() {
                   <p className="mt-2 text-sm font-semibold text-[#0b6689]">{benefit}</p>
                   <p className="mt-3 flex-1 text-sm leading-[1.8] text-[#536a82]">{detail}</p>
                   <div className="mt-5 flex flex-wrap gap-2">{tags.map(tag => <span key={tag} className="rounded-full border border-[#d5e7ef] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#36546a]">{tag}</span>)}</div>
-                  <a href={href} aria-label={'Access '+name+' Office'} className="mt-6 inline-flex min-h-11 items-center justify-between gap-2 rounded-lg border border-[#0b6689] px-4 py-2.5 text-sm font-bold text-[#075c7b] transition-colors hover:bg-[#e8f6fc]">
+                  <a href={href} aria-label={'Access '+name+' Office'} className="mt-6 flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border border-[#0b6689] px-4 py-2.5 text-sm font-bold text-[#075c7b] transition-colors hover:bg-[#e8f6fc]">
                     Access this office <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </article>
@@ -311,20 +311,20 @@ export default function ProfessionalLandingPage() {
                 <p className="text-xs font-extrabold uppercase tracking-[0.17em] text-[#f1c361]">New Organization?</p>
                 <h3 className="mt-3 font-serif text-2xl font-bold">Build your connected care team.</h3>
                 <p className="mt-3 flex-1 text-sm leading-[1.8] text-[#d1e0ec]">Start with Director, caregiver and patient workflows, then add approved specialist office capabilities according to your licensed package and credentials.</p>
-                <a href="/Professional/Register" className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#e6b64e] px-5 py-3 text-sm font-bold text-[#071a3a] hover:bg-[#f3cb79]">Apply for an Organization <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
+                <a href="/Professional/Register" className="mt-6 flex w-full min-h-12 items-center justify-center gap-2 rounded-xl bg-[#e6b64e] px-5 py-3 text-sm font-bold text-[#071a3a] hover:bg-[#f3cb79]">Apply for an Organization <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
               </div>
             </div>
           </div>
         </section>
 
-        <section id="why-haneen" className="scroll-mt-24 border-y border-[#d6e7ef] bg-[#f3f9fd] px-5 py-16 sm:px-7 sm:py-24">
+        <section id="why-haneen" className="scroll-mt-24 border-y border-[#d6e7ef] bg-[#f3f9fd] px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-[820px]">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">Why Haneen Care Network?</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">Less fragmentation. Clearer responsibilities. More connected care.</h2>
               <p className="mt-4 text-base leading-relaxed text-[#536a82] sm:text-lg">As your organization grows, so do patient assignments, communications, documentation, permissions and operational responsibilities. Haneen is designed to help reduce communication gaps, strengthen care accountability, maintain professional boundaries, give leadership greater visibility and support responsible expansion.</p>
             </div>
-            <div className="mt-9 grid gap-4 lg:grid-cols-2">
+            <div className="mt-9 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
               {businessBenefits.map(({ icon: Icon, challenge, result, description }) => (
                 <article key={challenge} className="rounded-2xl border border-[#d7e6ef] bg-white p-6">
                   <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#e5f3fa] text-[#0b6689]"><Icon className="h-5 w-5" aria-hidden="true" /></div>
@@ -339,14 +339,14 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="who-its-for" className="scroll-mt-24 bg-white px-5 py-16 sm:px-7 sm:py-24">
+        <section id="who-its-for" className="scroll-mt-24 bg-white px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-3xl">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">Who We Help</p>
               <h2 className="mt-3 font-serif text-3xl font-bold sm:text-4xl">Designed for organizations where care is a shared responsibility.</h2>
               <p className="mt-4 text-base leading-relaxed text-[#536a82] sm:text-lg">Relevant for home-care agencies, professional caregiving providers, healthcare service organizations, therapy practices, multidisciplinary care teams and enterprises with multiple professional offices. Especially when care teams serve overlapping patient populations but need different access and responsibilities.</p>
             </div>
-            <div className="mt-9 grid gap-5 sm:grid-cols-2">
+            <div className="mt-9 grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
               {audiences.map(({ title, icon: Icon, description }) => (
                 <article key={title} className="flex gap-4 rounded-2xl border border-[#d4e6f0] bg-white p-5 sm:p-6">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e4f3fa] text-[#0b6689]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
@@ -358,7 +358,7 @@ export default function ProfessionalLandingPage() {
         </section>
 
 
-        <section id="care-scenario" className="scroll-mt-24 border-y border-[#d3e6f0] bg-[#f0f8fd] px-5 py-16 sm:px-7 sm:py-24">
+        <section id="care-scenario" className="scroll-mt-24 border-y border-[#d3e6f0] bg-[#f0f8fd] px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-4xl">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">Illustrative Care Coordination Scenario</p>
@@ -366,7 +366,7 @@ export default function ProfessionalLandingPage() {
               <p className="mt-5 text-base leading-[1.85] text-[#536a82]">Imagine a patient receiving care from a home caregiver, a physician, and a therapist. One day, the caregiver notices that the patient appears more confused than usual. The medical professional needs relevant information to assess the change, the therapist may need to review its impact on therapy, and the care coordinator needs to understand whether follow-up is required.</p>
               <p className="mt-3 text-base leading-[1.85] text-[#536a82]">With disconnected systems, that information can get lost among calls, messages, paperwork and separate applications. Haneen is designed to make this process more structured, visible and accountable.</p>
             </div>
-            <ol className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <ol className="mt-10 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
               {[
                 { number: '01', title: 'Caregiver observes', text: 'The caregiver documents the change using an authorized patient workflow.' },
                 { number: '02', title: 'Care team informed', text: 'Relevant information is communicated to appropriate personnel according to permissions and care relationships.' },
@@ -385,8 +385,8 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="business-value" className="scroll-mt-24 bg-white px-5 py-16 sm:px-7 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:gap-16">
+        <section id="business-value" className="scroll-mt-24 bg-white px-4 py-10 sm:px-7 sm:py-24">
+          <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">The Business Value</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">Better care coordination starts with better operational structure.</h2>
@@ -409,14 +409,14 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="how-it-works" className="scroll-mt-24 border-y border-[#d2e5ef] bg-[#eef8fd] px-5 py-16 sm:px-7 sm:py-24">
+        <section id="how-it-works" className="scroll-mt-24 border-y border-[#d2e5ef] bg-[#eef8fd] px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-3xl">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">How and When to Begin</p>
               <h2 className="mt-3 font-serif text-3xl font-bold sm:text-4xl">From organization application to your connected care network.</h2>
               <p className="mt-4 text-base leading-relaxed text-[#536a82] sm:text-lg">Your organization starts with a professional account and reviewed application. Following approval, applicable agreements, billing and license activation, your Director can establish eligible offices, manage personnel and coordinate patient coverage.</p>
             </div>
-            <ol className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <ol className="mt-10 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
               {onboarding.map(({ number, title, text }) => (
                 <li key={number} className="rounded-2xl border border-[#d3e6ef] bg-white p-5">
                   <span className="font-serif text-3xl font-bold text-[#b77a09]">{number}</span>
@@ -425,15 +425,15 @@ export default function ProfessionalLandingPage() {
                 </li>
               ))}
             </ol>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <a href="/Professional/Register" className={primary}>Start an Organization Application <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
               <a href="/Professional" className={secondary}>Already registered? Sign in</a>
             </div>
           </div>
         </section>
 
-        <section id="where-and-when" className="bg-white px-5 py-16 sm:px-7 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-2 lg:gap-16">
+        <section id="where-and-when" className="bg-white px-4 py-10 sm:px-7 sm:py-24">
+          <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">Where Care Comes Together</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">One network across the places your people work.</h2>
@@ -453,8 +453,8 @@ export default function ProfessionalLandingPage() {
         </section>
 
 
-        <section id="licensing" className="scroll-mt-24 border-t border-[#d3e6f0] bg-white px-5 py-16 sm:px-7 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-2 lg:items-center lg:gap-16">
+        <section id="licensing" className="scroll-mt-24 border-t border-[#d3e6f0] bg-white px-4 py-10 sm:px-7 sm:py-24">
+          <div className="mx-auto grid min-w-0 max-w-7xl grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center lg:gap-16">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">Professional Organization Licensing</p>
               <h2 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">Start with your core care team. Expand responsibly as you grow.</h2>
@@ -474,7 +474,7 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section id="faq" className="border-t border-[#d5e5ef] bg-[#f3f9fd] px-5 py-16 sm:px-7 sm:py-24">
+        <section id="faq" className="border-t border-[#d5e5ef] bg-[#f3f9fd] px-4 py-10 sm:px-7 sm:py-24">
           <div className="mx-auto max-w-4xl">
             <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#08779d]">The Practical Details</p>
             <h2 className="mt-3 font-serif text-3xl font-bold sm:text-4xl">Your questions, answered.</h2>
@@ -491,7 +491,7 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
 
-        <section className="bg-[#081c3e] px-5 py-16 text-white sm:px-7 sm:py-20">
+        <section className="bg-[#081c3e] px-4 py-10 text-white sm:px-7 sm:py-20">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
               <p className="text-xs font-extrabold uppercase tracking-[0.19em] text-[#e8ba4c]">Where Compassion Connects Care.</p>
@@ -505,7 +505,7 @@ export default function ProfessionalLandingPage() {
           </div>
         </section>
       </main>
-      <footer className="bg-[#07162e] px-5 py-9 text-white sm:px-7">
+      <footer className="bg-[#07162e] px-4 py-9 text-white sm:px-7">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 md:flex-row md:items-center">
           <div>
             <a href="/" className="font-serif text-xl font-bold tracking-[0.08em] text-white">HANEEN <span className="text-[#a4def1]">CARE NETWORK</span></a>
