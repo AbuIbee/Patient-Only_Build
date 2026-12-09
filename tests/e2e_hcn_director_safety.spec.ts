@@ -113,6 +113,7 @@ test('caregiver assistance reaches top of original Director attention queue, wit
 
 test('first-hour public entry and authenticated guided launch require verified matching care records', async ({browser}) => {
   test.skip(!READY, 'Requires disposable Supabase and frontend server, never hosted data');
+  test.setTimeout(120_000);
   const ctx = await seed();
   const director = await browser.newPage();
   const caregiver = await browser.newPage();
@@ -154,11 +155,23 @@ test('first-hour public entry and authenticated guided launch require verified m
     await wizard.getByRole('button',{name:'Open employee schedule'}).click();
     const schedule=director.getByRole('region',{name:'Director create schedule'});
     await expect(schedule).toBeVisible({timeout:30000});
-    await schedule.getByLabel('Patient',{exact:true}).selectOption(ctx.patientId);
+    const patientControl = schedule.getByRole('combobox',{name:'Patient',exact:true});
+    await expect(patientControl).toBeVisible({timeout:15000});
+    await patientControl.selectOption(ctx.patientId,{timeout:15000});
+    await expect(patientControl).toHaveValue(ctx.patientId);
+    const tomorrow = await director.evaluate(() => {
+      const d = new Date(); d.setDate(d.getDate()+1);
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
+    await schedule.getByLabel('First visit date').fill(tomorrow);
     await schedule.getByLabel('Start time').fill('10:00');
     await schedule.getByLabel('End time').fill('11:00');
-    await schedule.getByRole('checkbox').first().check();
-    await schedule.getByRole('button',{name:'Schedule 1 visit',exact:true}).click();
+    const eligibleCaregiver = schedule.getByRole('checkbox');
+    await expect(eligibleCaregiver).toHaveCount(1,{timeout:15000});
+    await eligibleCaregiver.check({timeout:15000});
+    const saveVisit = schedule.getByRole('button',{name:'Schedule 1 visit',exact:true});
+    await expect(saveVisit).toBeEnabled({timeout:15000});
+    await saveVisit.click();
     await expect.poll(() => sql("SELECT count(*) FROM caregiver_visits WHERE organization_id='"+ctx.orgId+"' AND patient_id='"+ctx.patientId+"' AND caregiver_id='"+ctx.caregiverId+"' AND status='scheduled';")).toBe('1');
     await wizard.getByRole('button',{name:'Refresh verification'}).click();
     await expect(wizard.getByText(/matching visit verified/)).toBeVisible({timeout:30000});
@@ -177,9 +190,11 @@ test('first-hour public entry and authenticated guided launch require verified m
     await expect(caregiver.getByRole('button',{name:'Start guided launch'})).toHaveCount(0);
     await expect(caregiver.getByTestId('first-hour-guided-launch')).toHaveCount(0);
   } finally {
-    await director.close();
-    await caregiver.close();
-    sql("DELETE FROM caregiver_visits WHERE organization_id='"+ctx.orgId+"';");
-    await cleanup(ctx);
+    try {
+      await Promise.allSettled([director.close(), caregiver.close()]);
+    } finally {
+      sql("DELETE FROM caregiver_visits WHERE organization_id='"+ctx.orgId+"';");
+      await cleanup(ctx);
+    }
   }
 });
