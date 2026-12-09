@@ -110,3 +110,91 @@ test('caregiver assistance reaches top of original Director attention queue, wit
     await cleanup(ctx);
   }
 });
+
+test('first-hour public entry and authenticated guided launch require verified matching care records', async ({browser}) => {
+  test.skip(!READY, 'Requires disposable Supabase and frontend server, never hosted data');
+  test.setTimeout(120_000);
+  const ctx = await seed();
+  const director = await browser.newPage();
+  const caregiver = await browser.newPage();
+  try {
+    await director.setViewportSize({width:390,height:844});
+    await director.goto(BASE+'/', {waitUntil:'domcontentloaded'});
+    await expect(director.getByRole('heading', {name:/Know who is providing care/})).toBeVisible();
+    await director.getByRole('link', {name:/Explore your first hour of value/}).click();
+    await expect(director.getByRole('heading', {name:'Your first hour of value'})).toBeVisible();
+    for (const width of [320, 360, 390, 412, 540, 768]) {
+      await director.setViewportSize({width,height:844});
+      const layout = await director.evaluate(() => {
+        const hero = document.querySelector('main h1')!.getBoundingClientRect();
+        const firstHour = document.querySelector('#first-hour-heading')!.getBoundingClientRect();
+        const offices = document.querySelector('#offices h2')!.getBoundingClientRect();
+        const header = document.querySelector('header nav')!.getBoundingClientRect();
+        return {width: window.innerWidth, scroll: document.documentElement.scrollWidth,
+          hero: hero.left, firstHour: firstHour.left, offices: offices.left, headerRight: header.right};
+      });
+      expect(layout.scroll, 'page overflow at '+width).toBeLessThanOrEqual(layout.width);
+      expect(Math.abs(layout.hero-layout.firstHour), 'hero / guided launch alignment at '+width).toBeLessThanOrEqual(1);
+      expect(Math.abs(layout.hero-layout.offices), 'hero / offices alignment at '+width).toBeLessThanOrEqual(1);
+      expect(layout.headerRight, 'header controls at '+width).toBeLessThanOrEqual(layout.width);
+    }
+    await expect(director.getByTestId('first-hour-guided-launch')).toHaveCount(0);
+    await director.setViewportSize({width:1280,height:900});
+    await director.goto(BASE+'/Professional/Admin', {waitUntil:'domcontentloaded'});
+    await director.getByPlaceholder('you@example.com').fill(ctx.directorEmail);
+    await director.getByPlaceholder('Your password').fill(PASSWORD);
+    await director.getByRole('button',{name:/sign in/i}).click();
+    await director.getByRole('button',{name:'Start guided launch'}).click({timeout:30000});
+    const wizard=director.getByTestId('first-hour-guided-launch');
+    await expect(wizard.getByText('1. Confirm workspace — verified')).toBeVisible({timeout:30000});
+    await expect(wizard.getByRole('button',{name:'Confirm overview reviewed'})).toBeDisabled();
+    await wizard.getByLabel('Covered patient').selectOption(ctx.patientId);
+    await wizard.getByLabel('Active caregiver').selectOption(ctx.caregiverId);
+    await expect(wizard.getByText(/assignment verified/)).toBeVisible();
+    await expect(wizard.getByRole('button',{name:'Confirm overview reviewed'})).toBeDisabled();
+    await wizard.getByRole('button',{name:'Open employee schedule'}).click();
+    const schedule=director.getByRole('region',{name:'Director create schedule'});
+    await expect(schedule).toBeVisible({timeout:30000});
+    const patientControl = schedule.getByRole('combobox',{name:'Patient',exact:true});
+    await expect(patientControl).toBeVisible({timeout:15000});
+    await patientControl.selectOption(ctx.patientId,{timeout:15000});
+    await expect(patientControl).toHaveValue(ctx.patientId);
+    const tomorrow = await director.evaluate(() => {
+      const d = new Date(); d.setDate(d.getDate()+1);
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
+    await schedule.getByLabel('First visit date').fill(tomorrow);
+    await schedule.getByLabel('Start time').fill('10:00');
+    await schedule.getByLabel('End time').fill('11:00');
+    const eligibleCaregiver = schedule.getByRole('checkbox');
+    await expect(eligibleCaregiver).toHaveCount(1,{timeout:15000});
+    await eligibleCaregiver.check({timeout:15000});
+    const saveVisit = schedule.getByRole('button',{name:'Schedule 1 visit',exact:true});
+    await expect(saveVisit).toBeEnabled({timeout:15000});
+    await saveVisit.click();
+    await expect.poll(() => sql("SELECT count(*) FROM caregiver_visits WHERE organization_id='"+ctx.orgId+"' AND patient_id='"+ctx.patientId+"' AND caregiver_id='"+ctx.caregiverId+"' AND status='scheduled';")).toBe('1');
+    await wizard.getByRole('button',{name:'Refresh verification'}).click();
+    await expect(wizard.getByText(/matching visit verified/)).toBeVisible({timeout:30000});
+    await wizard.getByRole('button',{name:'Return to Director overview'}).click();
+    await expect(wizard.getByRole('button',{name:'Confirm overview reviewed'})).toBeEnabled({timeout:30000});
+    await wizard.getByRole('button',{name:'Confirm overview reviewed'}).click();
+    await expect(wizard.getByText(/Guided launch complete:/)).toBeVisible();
+    await wizard.getByLabel('Active caregiver').selectOption('');
+    await expect(wizard.getByText(/Guided launch complete:/)).toHaveCount(0);
+    await expect(wizard.getByRole('button',{name:'Confirm overview reviewed'})).toBeDisabled();
+    await caregiver.goto(BASE+'/Professional/Caregiver',{waitUntil:'domcontentloaded'});
+    await caregiver.getByPlaceholder('you@example.com').fill(ctx.caregiverEmail);
+    await caregiver.getByPlaceholder('Your password').fill(PASSWORD);
+    await caregiver.getByRole('button',{name:/sign in/i}).click();
+    await expect(caregiver.getByRole('heading',{name:'What do you need to do next?'})).toBeVisible({timeout:30000});
+    await expect(caregiver.getByRole('button',{name:'Start guided launch'})).toHaveCount(0);
+    await expect(caregiver.getByTestId('first-hour-guided-launch')).toHaveCount(0);
+  } finally {
+    try {
+      await Promise.allSettled([director.close(), caregiver.close()]);
+    } finally {
+      sql("DELETE FROM caregiver_visits WHERE organization_id='"+ctx.orgId+"';");
+      await cleanup(ctx);
+    }
+  }
+});

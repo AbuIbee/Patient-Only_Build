@@ -268,7 +268,7 @@ export default function DirectorScheduleCalendar({orgId,patients,members,onChang
     <section aria-label="Director create schedule" className="space-y-3 rounded-xl border border-ent-line bg-ent-bg p-4 print:hidden">
       <h3 className="font-semibold text-ent-ink">Assign visits to one or more caregivers</h3>
       <div className="grid gap-3 md:grid-cols-3">
-        <label className="text-sm">Patient<select className={cls} value={patientId} onChange={e=>{setPatientId(e.target.value);setCaregiverIds([]);}}>
+        <label className="text-sm">Patient<select aria-label="Patient" className={cls} value={patientId} onChange={e=>{setPatientId(e.target.value);setCaregiverIds([]);}}>
           <option value="">Choose covered patient</option>{patients.map(p=><option key={p.patientId} value={p.patientId}>{p.preferredName||p.firstName+' '+p.lastName}</option>)}
         </select></label>
         <label className="text-sm">Start time<input type="time" className={cls} value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>

@@ -7,11 +7,15 @@ const html = renderToStaticMarkup(createElement(ProfessionalLandingPage));
 
 describe('Haneen enterprise homepage', () => {
   it('communicates approved enterprise purpose immediately', () => {
-    expect(html).toContain('Enterprise Care Coordination');
-    expect(html).toContain('Professional Care Management');
+    expect(html).toContain('Know who is providing care, who is receiving care, and');
+    expect(html).toContain('what needs your attention.');
     expect(html).toContain('Five connected offices');
-    expect(html).toContain('One connected platform for caregivers, healthcare professionals');
-    expect(html).toContain('That is the vision behind Haneen Care Network');
+    expect(html).toContain('One connected platform for home care leaders, caregivers, patients and authorized healthcare professionals.');
+    expect(html).toContain('Where Compassion Connects Care.');
+    expect(html).toContain('id="first-hour-of-value"');
+    expect(html).toContain('Your first hour of value');
+    expect(html).toContain('Illustrative guided-launch target, not a guarantee');
+    expect(html).toContain('license activation, Director access and required patient permissions');
   });
 
   it('links all five real office entry points', () => {

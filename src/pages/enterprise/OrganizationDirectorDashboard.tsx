@@ -16,7 +16,7 @@ import {
   getMyOrganizations, getOrgMembers, getOrgLicense, getOrgCoveredPatients, closePatientCoverage,
   inviteOrgMember, createCaregiverEmployee, removeOrgMember, createOrganization,
   assignCaregiverToPatient, unassignCaregiverFromPatient,
-  getOrgStaffPatientAssignments, assignStaffToPatient, unassignStaffFromPatient,
+  getOrgStaffPatientAssignments, getOrgStaffPatientAssignmentsResult, assignStaffToPatient, unassignStaffFromPatient,
   getOrgCommunicationsOverview,
   type OrgLicense, type OrgRole, type OrgMembershipRow, type OrgPackageType,
   type StaffPatientAssignment, type StaffRole, type OrgCommunicationsOverview, type OrgCoveredPatient,
@@ -26,7 +26,7 @@ import {
   getApplicationDocuments, getSignedDocumentUrl,
 } from '@/services/professionalApplicationService';
 import {
-  getOrgIncidentReportsResult, getOrgShiftHandoffsResult, resolveOrgIncidentReport,
+  getOrgIncidentReportsResult, getOrgShiftHandoffsResult, resolveOrgIncidentReport, getOrgVisitsWindow, type OrgVisit,
   type OrgIncidentReport, type OrgShiftHandoff, type IncidentResolutionStatus,
 } from '@/services/organizationDirectorOpsService';
 import {
@@ -1692,6 +1692,140 @@ const DIRECTOR_NAV_KEYS: DirectorNavKey[] = [
 // behavior unchanged — only an explicit basePath (passed by
 // ProfessionalOfficeResolver.tsx under /Professional/Admin) turns on
 // nested-route URL sync (P1 CORRECTIVE ORDER §7).
+// Guided launch uses existing scoped operations; it never writes patient data or grants access.
+function FirstHourGuidedLaunch({ orgId, userId, nav, onNavigate, onOpenScheduleRecord }: {
+  orgId: string; userId: string; nav: DirectorNavKey;
+  onNavigate: (key: DirectorNavKey) => void; onOpenScheduleRecord: (focus: ScheduleFocus) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<{
+    ready: boolean; patients: OrgCoveredPatient[]; caregivers: OrgMembershipRow[];
+    assignments: StaffPatientAssignment[]; visits: OrgVisit[];
+  } | null>(null);
+  const [patientId, setPatientId] = useState('');
+  const [caregiverId, setCaregiverId] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState('');
+  const [reviewed, setReviewed] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [elapsedMinutes, setElapsedMinutes] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    let canceled = false;
+    setChecking(true);
+    setSnapshot(null);
+    setError('');
+    setReviewed(false);
+    setElapsedMinutes(null);
+    async function verify() {
+      try {
+        const now = Date.now();
+        const [license, members, patients, assignmentResult, visitResult] = await Promise.all([
+          getOrgLicense(orgId), getOrgMembers(orgId), getOrgCoveredPatients(orgId),
+          getOrgStaffPatientAssignmentsResult(orgId),
+          getOrgVisitsWindow(orgId, new Date(now - 86400000).toISOString(), new Date(now + 30 * 86400000).toISOString()),
+        ]);
+        if (canceled) return;
+        if (license?.status !== 'active' || !members.some(m => m.userId === userId && m.orgRole === 'director' && m.status === 'active')) {
+          setError('Active Director membership and an active organization license could not be confirmed. Guided launch is unavailable.');
+          return;
+        }
+        if (assignmentResult.error || visitResult.error || !assignmentResult.data || !visitResult.data) {
+          setError('Could not verify assignments and visits. Refresh verification before continuing.');
+          return;
+        }
+        setSnapshot({
+          ready: true,
+          patients: patients.filter(p => p.status === 'active'),
+          caregivers: members.filter(m => m.orgRole === 'caregiver' && m.status === 'active'),
+          assignments: assignmentResult.data,
+          visits: visitResult.data,
+        });
+      } catch {
+        if (!canceled) setError('Could not verify organization readiness. Refresh verification before continuing.');
+      } finally {
+        if (!canceled) setChecking(false);
+      }
+    }
+    void verify();
+    return () => { canceled = true; };
+  }, [open, orgId, userId, nav, revision]);
+
+  const patient = snapshot?.patients.find(p => p.patientId === patientId);
+  const caregiver = snapshot?.caregivers.find(m => m.userId === caregiverId);
+  const assigned = Boolean(patient && caregiver && snapshot?.assignments.some(a =>
+    a.patientId === patientId && a.userId === caregiverId && a.orgRole === 'caregiver' && a.isActive));
+  const visit = assigned ? snapshot?.visits.find(v => v.patientId === patientId && v.caregiverId === caregiverId &&
+    Boolean(v.scheduledStart && v.scheduledEnd) && ['scheduled', 'in_progress', 'completed'].includes(v.status)) : undefined;
+  const btn = 'min-h-11 rounded-lg border border-ent-line bg-ent-panel px-3 py-2 text-sm font-semibold text-ent-forest hover:bg-ent-pale focus-visible:outline focus-visible:outline-2 focus-visible:outline-ent-bronze';
+  const refresh = () => { setSnapshot(null); setReviewed(false); setRevision(n => n + 1); };
+  const openWizard = () => { setOpen(true); setStartedAt(Date.now()); };
+  const resetReview = () => { setReviewed(false); setElapsedMinutes(null); };
+
+  if (!open) return nav === 'dashboard' ? (
+    <div className="mb-4 flex items-center justify-between gap-3 flex-wrap rounded-xl border border-ent-line bg-ent-panel p-3">
+      <div><p className="font-semibold text-ent-ink">Haneen Guided Launch</p><p className="text-xs text-ent-muted">Your first hour of value: one patient, one caregiver, one visit.</p></div>
+      <button type="button" onClick={openWizard} className={btn}>Start guided launch</button>
+    </div>
+  ) : null;
+
+  return (
+    <section aria-labelledby="first-hour-wizard-title" className="mb-4 space-y-4 rounded-2xl border border-ent-line bg-ent-panel p-4" data-testid="first-hour-guided-launch">
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div><h2 id="first-hour-wizard-title" className="font-bold text-lg text-ent-ink">Your first hour of value</h2>
+          <p className="text-sm text-ent-muted">Use your existing authorized workflows. Existing eligible records can be selected; no records are created by this checklist.</p></div>
+        <button type="button" className={btn} onClick={() => { setOpen(false); setSnapshot(null); setPatientId(''); setCaregiverId(''); resetReview(); }}>Close guided launch</button>
+      </div>
+      <p className="text-xs text-ent-muted">60 minutes is a target, not a guarantee. Visit verification covers yesterday through the next 30 days. No patient information is stored in this wizard outside the active session.</p>
+      <button type="button" className={btn} disabled={checking} onClick={refresh}>{checking ? 'Verifying…' : 'Refresh verification'}</button>
+      {checking && <p role="status" className="text-sm text-ent-muted">Checking your organization records…</p>}
+      {error && <p role="alert" className="text-sm text-gentle-coral">{error}</p>}
+      {snapshot && !checking && !error && (
+        <ol className="space-y-3">
+          <li className="rounded-xl border border-ent-line p-3">
+            <p className="font-semibold">1. Confirm workspace — verified</p>
+            <p className="text-sm text-ent-muted">Active Director membership and license confirmed.</p>
+            {snapshot.caregivers.length === 0 && <button type="button" className={btn} onClick={() => onNavigate('staff')}>Set up an eligible caregiver</button>}
+          </li>
+          <li className="space-y-2 rounded-xl border border-ent-line p-3">
+            <p className="font-semibold">2. Choose a covered patient and caregiver {assigned ? '— assignment verified' : '— action required'}</p>
+            <label className="block text-sm">Covered patient
+              <select className={inputCls} value={patientId} onChange={e => { setPatientId(e.target.value); resetReview(); }}>
+                <option value="">Select a patient</option>
+                {snapshot.patients.map(p => <option key={p.patientId} value={p.patientId}>{p.preferredName || [p.firstName, p.lastName].join(' ').trim() || 'Covered patient'}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">Active caregiver
+              <select className={inputCls} value={caregiverId} onChange={e => { setCaregiverId(e.target.value); resetReview(); }}>
+                <option value="">Select a caregiver</option>
+                {snapshot.caregivers.map(m => { const a = snapshot.assignments.find(x => x.userId === m.userId); const named = m as OrgMembershipRow & { firstName?: string; lastName?: string }; return <option key={m.id} value={m.userId}>{[named.firstName, named.lastName].filter(Boolean).join(' ') || (a ? [a.firstName, a.lastName].join(' ').trim() : '') || 'Active caregiver'}</option>; })}
+              </select>
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              <button type="button" className={btn} onClick={() => onNavigate('patients')}>Enroll or review patient</button>
+              <button type="button" className={btn} onClick={() => onNavigate('staff')}>Manage caregivers</button>
+              <button type="button" className={btn} onClick={() => onNavigate('assignments')}>Assign caregiver</button>
+            </div>
+          </li>
+          <li className="rounded-xl border border-ent-line p-3 space-y-2">
+            <p className="font-semibold">3. Schedule first visit {visit ? '— matching visit verified' : '— action required'}</p>
+            <button type="button" className={btn} disabled={!assigned} onClick={() => onNavigate('scheduling')}>Open employee schedule</button>
+            {visit && <button type="button" className={btn} onClick={() => onOpenScheduleRecord({ patientId: visit.patientId, startsAt: visit.scheduledStart!, endsAt: visit.scheduledEnd!, visitId: visit.id })}>Review matching visit</button>}
+          </li>
+          <li className="rounded-xl border border-ent-line p-3 space-y-2">
+            <p className="font-semibold">4. Confirm your Director overview {reviewed && visit ? '— reviewed' : '— review required'}</p>
+            <button type="button" className={btn} disabled={!visit} onClick={() => onNavigate('dashboard')}>Return to Director overview</button>
+            <button type="button" className={btn} disabled={!visit || nav !== 'dashboard' || reviewed} onClick={() => { setReviewed(true); setElapsedMinutes(startedAt === null ? null : Math.round((Date.now() - startedAt) / 60000)); }}>Confirm overview reviewed</button>
+          </li>
+        </ol>
+      )}
+      {snapshot && !checking && !error && visit && reviewed && <p role="status" className="rounded-xl bg-ent-pale p-3 text-sm font-semibold text-ent-forest">Guided launch complete: active patient, caregiver assignment and matching visit verified; Director review acknowledged.{elapsedMinutes !== null ? ' This guided session: ' + elapsedMinutes + ' minutes.' : ''}</p>}
+    </section>
+  );
+}
+
 export default function OrganizationDirectorDashboard({ organizationId, basePath = null, officeLinks }: {
   organizationId: string; basePath?: string | null; officeLinks?: ReactNode;
 }) {
@@ -1798,6 +1932,10 @@ export default function OrganizationDirectorDashboard({ organizationId, basePath
       onNavigate={navigate}
       onLogout={() => { void handleLogout(); }}
     >
+      {state.currentUser?.id && license?.status === 'active' && members.some(m => m.userId === state.currentUser?.id && m.orgRole === 'director' && m.status === 'active') && (
+        <FirstHourGuidedLaunch key={organizationId + ':' + state.currentUser.id} orgId={organizationId} userId={state.currentUser.id}
+          nav={nav} onNavigate={navigate} onOpenScheduleRecord={openScheduleRecord} />
+      )}
       {!loading && loadError && (nav === 'dashboard' || nav === 'scheduling' || nav === 'operations' || nav === 'incidents' || nav === 'reports') && (
         <div role="alert" className="mb-4 p-3 rounded-xl bg-gentle-coral/10 border border-gentle-coral/30 flex items-center justify-between gap-2 flex-wrap">
           <p className="text-sm text-gentle-coral font-medium">Some organization data could not be loaded: {loadError} — counts/lists on this page may be incomplete, not confirmed empty.</p>
