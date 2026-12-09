@@ -45,6 +45,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test:unit
+      - name: Verify owner release policy safeguards
+        run: node --test scripts/hcn_release_policy.test.mjs
       - name: Build production frontend bundle
         run: npm run build
 
