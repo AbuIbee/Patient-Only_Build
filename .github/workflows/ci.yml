@@ -108,7 +108,10 @@ jobs:
         run: node scripts/disposable_supabase.mjs stop
 
   clinical-playwright:
-    needs: [static-checks, integration]
+    # Run concurrently with static checks and integration: this job provisions its
+    # own isolated Supabase stack and does not consume another job's artifacts.
+    # A cache miss may cost extra image downloads; it must not block startup.
+    # The final acceptance gate still requires all three jobs to succeed.
     # Browser acceptance must gate PRs as well as pushes; disposable synthetic data only.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
