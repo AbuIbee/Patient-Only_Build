@@ -1,4 +1,10 @@
-# CLAUDE.md
+# Claude Code — Haneen Care Network
+
+@AGENTS.md
+
+The shared AGENTS.md is authoritative for current HCN collaboration, product scope, testing and release policy. Always inspect current source and package.json. The historical notes below describe the original patient-only product and may no longer reflect current architecture; do not treat legacy roles, test claims, domains or security statements as current HCN requirements.
+
+## Historical reference (verify before use)
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -19,7 +25,7 @@ npm run appflow:build   # build + cap sync + sanity check
 npm run ionic:build     # CI build: install + build + cap sync
 ```
 
-No test runner is configured. Lint is the only automated check.
+Historical statement superseded: current repository has unit, integration, typecheck and browser acceptance tests.
 
 ## Required environment variables
 
@@ -51,7 +57,7 @@ Routing is manual `window.history.pushState`. `App.tsx` renders one of three lay
 
 ### Auth + session
 
-`src/lib/supabase.ts` — Supabase client configured with `sessionStorage` (not `localStorage`) for HIPAA compliance. Auth tokens do not persist across browser sessions. Always use `getSignedMediaUrl()` for files in the `patient-media` bucket; never call `getPublicUrl()`.
+`src/lib/supabase.ts` — Supabase client configured with `sessionStorage` (not `localStorage`) as a session-storage design choice. Auth tokens do not persist across browser sessions. Always use `getSignedMediaUrl()` for files in the `patient-media` bucket; never call `getPublicUrl()`.
 
 Session restore happens in `App.tsx` `useEffect`. There is a 10-minute inactivity auto-sign-out. Patients with `must_change_password = true` on their profile are forced to reset on login.
 
@@ -63,7 +69,7 @@ Tiers: `free_tier` | `paid_tier` | `master`
 
 Use `<FeatureGate feature="..." requiredTier="...">` (`src/components/FeatureGate.tsx`) to wrap any gated UI. Use `useSubscription().can(feature)` for imperative checks.
 
-`master` tier bypasses all gates — managed via Admin Center UI + `subscriptions` table, not a hardcoded email list (`MASTER_EMAILS` is intentionally empty).
+Legacy patient subscription `master` tier has special feature entitlements; it does not authorize enterprise or global access — managed via Admin Center UI + `subscriptions` table, not a hardcoded email list (`MASTER_EMAILS` is intentionally empty).
 
 Temp/demo users match `TEMP_USER_EMAIL_PATTERN` (`/^temp-user\d*@/i`) and are always read-only regardless of tier.
 
