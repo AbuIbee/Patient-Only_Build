@@ -113,6 +113,19 @@ test('Director sidebar grouping, patient/staff order, consolidated settings and 
 
     await nav.getByRole('button', { name: 'Staff Management' }).click();
     await expect(page.getByRole('heading', { name: 'Staff Inventory (1)' })).toBeVisible();
+    const firstName = page.getByRole('textbox', {name:'Employee first name *', exact:true});
+    const lastName = page.getByRole('textbox', {name:'Employee last name *', exact:true});
+    const employeeEmail = page.getByRole('textbox', {name:'Employee email address', exact:true});
+    await expect(firstName).toHaveAttribute('placeholder', "Caregiver's first name");
+    await expect(lastName).toHaveAttribute('placeholder', "Caregiver's last name");
+    await expect(employeeEmail).toHaveAttribute('placeholder', 'caregiver@example.com');
+    await expect(firstName).toHaveValue('');
+    await firstName.fill('Fictional');
+    await expect(firstName).toHaveValue('Fictional');
+    await expect(firstName).not.toHaveValue("Caregiver's first name");
+    await firstName.clear();
+    await expect(firstName).toHaveValue('');
+
     await expect(page.getByRole('heading', { name: 'Staff-to-Patient Assignments' })).toBeVisible();
     const staffHeadings = await page.locator('main h2').allTextContents();
     expect(staffHeadings.findIndex(t => t.includes('Staff Inventory'))).toBeLessThan(
