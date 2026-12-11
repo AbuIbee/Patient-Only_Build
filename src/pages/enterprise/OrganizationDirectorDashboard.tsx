@@ -618,16 +618,16 @@ function StaffCard({ orgId, orgName, members, onChanged }: {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label className="text-sm text-ent-ink">
             Employee first name *
-            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="off" maxLength={80} className={inputCls + ' mt-1'} />
+            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Caregiver's first name" autoComplete="off" maxLength={80} className={inputCls + ' mt-1 placeholder:text-xs placeholder:text-ent-muted'} />
           </label>
           <label className="text-sm text-ent-ink">
             Employee last name *
-            <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="off" maxLength={80} className={inputCls + ' mt-1'} />
+            <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Caregiver's last name" autoComplete="off" maxLength={80} className={inputCls + ' mt-1 placeholder:text-xs placeholder:text-ent-muted'} />
           </label>
         </div>
       )}
       <div className="flex flex-col sm:flex-row gap-2">
-        <input type="email" aria-label="Employee email address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="employee@example.com" className={`${inputCls} flex-1`} />
+        <input type="email" aria-label="Employee email address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === 'caregiver' ? 'caregiver@example.com' : 'employee@example.com'} className={`${inputCls} flex-1 placeholder:text-xs placeholder:text-ent-muted`} />
         <select value={role} onChange={(e) => setRole(e.target.value as Exclude<OrgRole, 'director'>)} className={inputCls + ' sm:w-56'}>
           <option value="caregiver">Caregiver</option>
           <option value="therapist">Therapist</option>
